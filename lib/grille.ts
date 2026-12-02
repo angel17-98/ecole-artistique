@@ -46,7 +46,7 @@ export type EvalKey = "eval_chant" | "eval_danse" | "eval_theatre" | "eval_ecrit
 
 export const EVALS_PAR_PARCOURS: Record<ParcoursAnnuel, EvalKey[]> = {
   "comedie-musicale": ["eval_chant", "eval_danse", "eval_theatre", "eval_scenique"],
-  "full-artist": ["eval_chant", "eval_danse", "eval_theatre", "eval_ecriture", "eval_scenique", "eval_studio"],
+  "full-artist": ["eval_chant", "eval_theatre", "eval_ecriture", "eval_scenique", "eval_studio"],
 };
 
 // Année de la rentrée pour laquelle on prend les inscriptions.

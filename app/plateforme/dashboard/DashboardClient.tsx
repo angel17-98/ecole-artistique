@@ -7,6 +7,7 @@ import {
   CalendarDays, Users, Star, FolderOpen, UserCircle, MessageSquare, ArrowRight,
 } from "lucide-react";
 import { STATUT_STYLE, statutAffiche, DisciplineIcon } from "../planning/CalendrierClient";
+import MesDemandes, { type DemandeResume } from "./MesDemandes";
 
 // ── TYPES ─────────────────────────────────────────────────────────────────────
 interface CandidatureResume {
@@ -280,12 +281,13 @@ function MiniPlanningWidget({ coursSemaine, prochainCours }: { coursSemaine: Cou
 
 // ── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 export default function DashboardClient({
-  profile, nbEleves, nbPremium, candidature, candidaturesArrondies, coursSemaine, prochainCours,
+  profile, nbEleves, nbPremium, demandes, candidaturesArrondies, coursSemaine, prochainCours,
 }: {
   profile: Profile | null;
   nbEleves: number;
   nbPremium: number;
   candidature: CandidatureResume | null;
+  demandes: DemandeResume[];
   candidaturesArrondies: number;
   coursSemaine: CoursMini[];
   prochainCours: ProchainCours | null;
@@ -347,10 +349,10 @@ export default function DashboardClient({
       {/* ══ GRILLE PRINCIPALE ════════════════════════════════════════════════ */}
       <div className="flex-1 px-10 lg:px-14 py-6 space-y-6">
 
-        {/* Statut candidature */}
+        {/* Demandes d'inscription (02/12/2026) */}
         <section>
-          <SectionLabel>Ma candidature</SectionLabel>
-          <BlocStatutCandidature candidature={candidature} candidaturesArrondies={candidaturesArrondies} />
+          <SectionLabel>Mes inscriptions</SectionLabel>
+          <MesDemandes demandes={demandes} candidaturesArrondies={candidaturesArrondies} />
         </section>
 
         {/* Planning — widget dédié, plus riche qu'une simple tuile */}

@@ -1,8 +1,16 @@
 // app/plateforme/dashboard/page.tsx
+// 02/12/2026 : charge toutes les demandes d'inscription du compte (et plus une
+// seule), avec l'avancement du dossier, le prix après remises et l'acompte,
+// pour le bloc « Mes inscriptions ».
+// Corrige aussi le guillemet manquant dans le filtre des statuts ("annulee").
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { redirect } from "next/navigation";
+import { COLONNES_DOSSIER, SECTIONS, etatDossier, type DonneesDossier } from "@/lib/dossier";
+import { remisesParCandidature } from "@/lib/acompte";
+import { calculerPrix } from "@/lib/tarifs";
 import DashboardClient from "./DashboardClient";
+import type { DemandeResume } from "./MesDemandes";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -24,14 +32,42 @@ export default async function DashboardPage() {
   const eleves = foyer?.eleves ?? [];
   const nbPremium = eleves.filter((e: any) => e.statut_premium).length;
 
-  const { data: candidature } = await supabase
+  // ── Demandes d'inscription du compte (toutes, pas seulement la dernière) ──
+  // Les demandes refusées, annulées ou expirées ne s'affichent pas.
+  const { data: demandesBrutes } = await supabaseAdmin
     .from("candidatures")
-    .select("id, parcours, statut, place_expire_at")
+    .select(`id, prenom, statut, tranche, pack_studio_artistes, place_expire_at, acompte_montant, created_at, ${COLONNES_DOSSIER}`)
     .eq("user_id", user.id)
-    .not("statut", "in", '("refusee","sans_reponse","expiree","annulee)')
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .not("statut", "in", '("refusee","sans_reponse","expiree","annulee")')
+    .order("created_at", { ascending: false });
+
+  const lignes = (demandesBrutes ?? []) as any[];
+
+  // Prix, remises et acompte (02/12/2026)
+  const remises = await remisesParCandidature(lignes.map((c) => c.id));
+
+  const demandes: DemandeResume[] = lignes.map((c) => {
+    const etat = etatDossier(c as DonneesDossier);
+    return {
+      recap: calculerPrix(c.parcours, !!c.pack_studio_artistes, remises[c.id] ?? []),
+      acomptePaye: c.acompte_montant != null ? Number(c.acompte_montant) : null,
+      id: c.id,
+      prenom: c.prenom ?? "",
+      parcours: c.parcours,
+      statut: c.statut,
+      tranche: c.tranche ?? null,
+      pack: !!c.pack_studio_artistes,
+      sectionsFaites: SECTIONS.filter((s) => etat[s.id]).length,
+      sectionsTotal: SECTIONS.length,
+      sectionsManquantes: SECTIONS.filter((s) => !etat[s.id]).map((s) => s.titre),
+      placeExpireAt: c.place_expire_at ?? null,
+    };
+  });
+
+  // Ancienne donnée, gardée pour compatibilité (la plus récente des demandes)
+  const candidature = lignes[0]
+    ? { id: lignes[0].id, parcours: lignes[0].parcours, statut: lignes[0].statut, place_expire_at: lignes[0].place_expire_at ?? null }
+    : null;
 
   const { count: totalCandidatures } = await supabase
     .from("candidatures")
@@ -128,7 +164,8 @@ export default async function DashboardPage() {
       profile={profile}
       nbEleves={eleves.length}
       nbPremium={nbPremium}
-      candidature={candidature ?? null}
+      candidature={candidature}
+      demandes={demandes}
       candidaturesArrondies={candidaturesArrondies}
       coursSemaine={coursSemaine}
       prochainCours={prochainCours}
