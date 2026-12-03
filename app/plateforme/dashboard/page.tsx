@@ -8,7 +8,10 @@ import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { redirect } from "next/navigation";
 import { COLONNES_DOSSIER, SECTIONS, etatDossier, type DonneesDossier } from "@/lib/dossier";
 import { remisesParCandidature } from "@/lib/acompte";
-import { calculerPrix } from "@/lib/tarifs";
+import { calculerPrix, calculerFormules, soldeApresAcompte } from "@/lib/tarifs";
+import { lignesPaiement, debutsPeriodes, reductionUnique, aujourdhui } from "@/lib/paiements";
+import { jourEffectif, trancheEffective, libelleGroupe } from "@/lib/groupes";
+import { lireParametre } from "@/lib/parametres";
 import DashboardClient from "./DashboardClient";
 import type { DemandeResume } from "./MesDemandes";
 
@@ -36,21 +39,41 @@ export default async function DashboardPage() {
   // Les demandes refusées, annulées ou expirées ne s'affichent pas.
   const { data: demandesBrutes } = await supabaseAdmin
     .from("candidatures")
-    .select(`id, prenom, statut, tranche, pack_studio_artistes, place_expire_at, acompte_montant, created_at, ${COLONNES_DOSSIER}`)
+    .select(`id, prenom, statut, tranche, jours_possibles, jour_attribue, tranche_attribuee, pack_studio_artistes, place_expire_at, acompte_montant, created_at, ${COLONNES_DOSSIER}`)
     .eq("user_id", user.id)
     .not("statut", "in", '("refusee","sans_reponse","expiree","annulee")')
     .order("created_at", { ascending: false });
 
   const lignes = (demandesBrutes ?? []) as any[];
 
-  // Prix, remises et acompte (02/12/2026)
-  const remises = await remisesParCandidature(lignes.map((c) => c.id));
+  // Prix, remises et acompte (02/12/2026) ; groupe et paiement du solde (03/12/2026)
+  const ids = lignes.map((c) => c.id);
+  const aPayerSolde = lignes.some((c) => ["groupe_confirme", "inscrit"].includes(c.statut));
+  const [remises, paiements, debuts, reduction, acomptePct] = await Promise.all([
+    remisesParCandidature(ids),
+    lignesPaiement(ids),
+    aPayerSolde ? debutsPeriodes() : Promise.resolve([] as string[]),
+    aPayerSolde ? reductionUnique() : Promise.resolve(10),
+    lireParametre("acompte_pourcentage"),
+  ]);
 
   const demandes: DemandeResume[] = lignes.map((c) => {
     const etat = etatDossier(c as DonneesDossier);
+    const recap = calculerPrix(c.parcours, !!c.pack_studio_artistes, remises[c.id] ?? [], acomptePct);
+    const lignesSolde = paiements.filter((p) => p.candidature_id === c.id);
+    const jour = jourEffectif(c);
+    const tranche = trancheEffective(c);
     return {
-      recap: calculerPrix(c.parcours, !!c.pack_studio_artistes, remises[c.id] ?? []),
+      recap,
       acomptePaye: c.acompte_montant != null ? Number(c.acompte_montant) : null,
+      groupe: ["groupe_confirme", "inscrit"].includes(c.statut) && jour && tranche ? libelleGroupe(c.parcours, jour, tranche) : null,
+      formules: ["groupe_confirme", "inscrit"].includes(c.statut) && lignesSolde.length === 0 && recap
+        ? calculerFormules(soldeApresAcompte(recap, c.acompte_montant), debuts, reduction, aujourdhui())
+        : null,
+      paiements: lignesSolde.map((p) => ({
+        id: p.id, libelle: p.libelle, montant: p.montant, echeance: p.echeance, statut: p.statut, paye_at: p.paye_at,
+        mollie_statut: p.mollie_statut, methode: p.methode,
+      })),
       id: c.id,
       prenom: c.prenom ?? "",
       parcours: c.parcours,

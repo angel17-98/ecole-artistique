@@ -4,6 +4,7 @@
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { calculerPrix, type Remise, type RecapPrix } from "@/lib/tarifs";
+import { lireParametre } from "@/lib/parametres";
 
 export async function remisesParCandidature(ids: string[]): Promise<Record<string, Remise[]>> {
   const out: Record<string, Remise[]> = {};
@@ -20,8 +21,8 @@ export async function remisesParCandidature(ids: string[]): Promise<Record<strin
 }
 
 export async function recapCandidature(c: { id: string; parcours: string; pack_studio_artistes?: boolean | null }): Promise<RecapPrix | null> {
-  const remises = await remisesParCandidature([c.id]);
-  return calculerPrix(c.parcours, !!c.pack_studio_artistes, remises[c.id] ?? []);
+  const [remises, acomptePct] = await Promise.all([remisesParCandidature([c.id]), lireParametre("acompte_pourcentage")]);
+  return calculerPrix(c.parcours, !!c.pack_studio_artistes, remises[c.id] ?? [], acomptePct);
 }
 
 /** Tableau HTML du récapitulatif, pour les mails */

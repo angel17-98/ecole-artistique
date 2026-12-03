@@ -2,6 +2,7 @@
 // Point d'entrée unique de tous les paiements Mollie.
 //   metadata.type = "cours_individuel" → réservation d'un cours individuel (21/08/2026)
 //   metadata.type = "acompte"          → acompte d'un parcours, réserve la place (02/12/2026)
+//   metadata.type = "paiement"         → solde de l'année, en une fois ou par échéance (03/12/2026)
 // Le statut est toujours revérifié auprès de Mollie (jamais confiance au corps
 // de la requête), et chaque traitement est idempotent : Mollie peut appeler
 // plusieurs fois pour le même paiement.
@@ -11,6 +12,7 @@ import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { getMollieClient } from "@/lib/mollie";
 import { confirmerReservationCoursIndividuel } from "@/lib/reservation-cours-individuel";
 import { recapCandidature } from "@/lib/acompte";
+import { suivrePaiementMollie } from "@/lib/paiements";
 import { euros } from "@/lib/tarifs";
 import { PARCOURS_LABELS } from "@/lib/grille";
 
@@ -45,6 +47,11 @@ export async function POST(req: Request) {
     await handleCoursIndividuel(payment, metadata);
   } else if (metadata.type === "acompte") {
     await handleAcompte(payment, metadata);
+  } else if (metadata.type === "paiement") {
+    // Solde de l'année : paiement unique ou échéance (03/12/2026).
+    // Virement SEPA : le statut reste « open » jusqu'à réception, Mollie
+    // rappelle ce webhook quand l'argent arrive.
+    if (metadata.paiementId) await suivrePaiementMollie(metadata.paiementId, payment);
   } else {
     console.warn("Webhook Mollie : metadata.type inconnu ou absent pour le paiement", paymentId, metadata);
   }

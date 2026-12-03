@@ -1,4 +1,4 @@
-// "use client";
+"use client";
 // app/plateforme/dashboard/MesDemandes.tsx
 // Accueil du compte élève (02/12/2026) : une carte par demande d'inscription
 // (un élève × un parcours), avec la barre de progression et ce qu'il reste à
@@ -9,7 +9,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Plus } from "lucide-react";
 import { PARCOURS_LABELS, TRANCHES, estTranche } from "@/lib/grille";
-import { euros, type RecapPrix } from "@/lib/tarifs";
+import { euros, soldeApresAcompte, type RecapPrix, type Formules } from "@/lib/tarifs";
+
+export interface PaiementResume {
+  id: string;
+  libelle: string;
+  montant: number;
+  echeance: string;       // "AAAA-MM-JJ"
+  statut: "a_payer" | "paye" | "annule";
+  paye_at: string | null;
+  mollie_statut: string | null;     // « open » / « pending » = paiement commencé, pas encore reçu
+  methode: string | null;
+}
+
+const enAttente = (p: PaiementResume) => p.statut === "a_payer" && (p.mollie_statut === "open" || p.mollie_statut === "pending");
 
 const VERT = "rgb(22,92,71)";
 const OR = "rgb(185,151,83)";
@@ -27,6 +40,9 @@ export interface DemandeResume {
   placeExpireAt: string | null;
   recap: RecapPrix | null;          // prix, remises, acompte (02/12)
   acomptePaye: number | null;       // montant payé, si déjà payé
+  groupe: string | null;            // ex. « Mardi 17h – 19h · 12 à 15 ans » (03/12)
+  formules: Formules | null;        // choix une fois / 4 fois, si pas encore choisi
+  paiements: PaiementResume[];      // échéancier du solde, une fois choisi
 }
 
 // ── Les étapes du suivi (décidées le 10/11) ────────────────────────────────────
@@ -111,17 +127,23 @@ function message(d: DemandeResume, paiementEnCours: boolean): { titre: string; t
     case "place_reservee":
       return {
         titre: "Place réservée",
-        texte: `L'acompte${d.acomptePaye ? ` de ${euros(d.acomptePaye)}` : ""} est bien reçu. Le jour définitif est confirmé une fois les groupes composés, puis tu reçois la facture${d.recap ? ` du solde (${euros(d.recap.solde)})` : ""}.`,
+        texte: `L'acompte${d.acomptePaye ? ` de ${euros(d.acomptePaye)}` : ""} est bien reçu. Le jour définitif est confirmé une fois les groupes composés, puis tu reçois la facture${d.recap ? ` du solde (${euros(soldeApresAcompte(d.recap, d.acomptePaye))})` : ""}.`,
         accent: false,
       };
     case "groupe_confirme":
-      return {
-        titre: "Groupe confirmé",
-        texte: "Le groupe et le jour sont confirmés. La facture arrive par mail, avec sa date limite de paiement.",
-        accent: true,
-      };
+      return paiementEnCours
+        ? { titre: "Paiement en cours de vérification", texte: "Merci ! On attend la confirmation de la banque. Par virement, ça peut prendre 1 à 3 jours ouvrés.", accent: false }
+        : {
+            titre: "Groupe confirmé",
+            texte: `${d.groupe ? `${d.groupe}. ` : ""}Dernière étape : le paiement du solde, en une fois avec réduction ou en 4 fois.`,
+            accent: true,
+          };
     case "inscrit":
-      return { titre: "Inscription confirmée", texte: "Bienvenue chez Crea'Star !", accent: false };
+      return {
+        titre: "Inscription confirmée",
+        texte: `Bienvenue chez Crea'Star !${d.groupe ? ` Cours : ${d.groupe}.` : ""}`,
+        accent: false,
+      };
     default:
       return { titre: "Demande en cours", texte: "La direction te tient au courant par mail.", accent: false };
   }
@@ -236,6 +258,151 @@ function BlocAcompte({ d }: { d: DemandeResume & { recap: RecapPrix } }) {
   );
 }
 
+// ── Paiement du solde : choix de la formule, puis échéancier (03/12) ─────────
+const dateFr = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
+
+async function ouvrirPaiement(candidatureId: string, corps: object): Promise<string | null> {
+  const r = await fetch(`/api/candidature/paiement/${candidatureId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corps),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.checkoutUrl) return data.error ?? "Paiement impossible pour l'instant";
+  window.location.href = data.checkoutUrl;
+  return null;
+}
+
+function BlocSolde({ d }: { d: DemandeResume }) {
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+
+  const lancer = async (cle: string, corps: object) => {
+    setEnCours(cle);
+    setErreur(null);
+    const e = await ouvrirPaiement(d.id, corps);
+    if (e) { setErreur(e); setEnCours(null); }
+  };
+
+  // Revenir au choix une fois / 4 fois (possible tant que rien du solde n'est payé)
+  const changerFormule = async () => {
+    if (!confirm("Revenir au choix entre le paiement en une fois et en 4 fois ?")) return;
+    setEnCours("changer");
+    setErreur(null);
+    const r = await fetch(`/api/candidature/paiement/${d.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "changer_formule" }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { setErreur(data.error ?? "Changement impossible"); setEnCours(null); return; }
+    window.location.reload();
+  };
+
+  // Échéancier déjà choisi
+  if (d.paiements.length > 0) {
+    const prochaine = d.paiements.find((p) => p.statut === "a_payer");
+    const reste = d.paiements.filter((p) => p.statut === "a_payer").reduce((s, p) => s + p.montant, 0);
+    return (
+      <div className="mt-4 rounded-[16px] p-4" style={{ background: "rgb(249,250,249)", border: "1px solid rgba(0,0,0,0.05)" }}>
+        <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-black/40">Paiements</p>
+        <div className="mt-2 space-y-1.5 text-sm">
+          {d.acomptePaye != null && (
+            <div className="flex justify-between gap-4">
+              <span className="text-black/60">Acompte</span>
+              <span style={{ color: VERT }}>{euros(d.acomptePaye)} · payé</span>
+            </div>
+          )}
+          {d.paiements.map((p) => {
+            const attente = enAttente(p);
+            const retard = p.statut === "a_payer" && !attente && p.echeance < aujourdhui;
+            return (
+              <div key={p.id} className="flex flex-wrap justify-between gap-x-4">
+                <span className="text-black/60">{p.libelle}</span>
+                <span style={{ color: p.statut === "paye" ? VERT : attente ? OR : retard ? "rgb(200,40,40)" : "black" }}>
+                  {euros(p.montant)} · {p.statut === "paye"
+                    ? `payé${p.paye_at ? ` le ${dateFr(p.paye_at)}` : ""}`
+                    : attente
+                      ? (p.methode === "banktransfer" ? "virement en cours de réception" : "paiement en cours de validation")
+                      : `${retard ? "en retard, était dû le" : "avant le"} ${dateFr(p.echeance)}`}
+                </span>
+              </div>
+            );
+          })}
+          {reste > 0 && (
+            <div className="flex justify-between gap-4 border-t border-black/8 pt-1.5 font-semibold text-black">
+              <span>Reste à payer</span><span>{euros(reste)}</span>
+            </div>
+          )}
+        </div>
+        {prochaine && enAttente(prochaine) && (
+          <p className="mt-3 rounded-[12px] px-3 py-2 text-xs leading-5" style={{ background: "rgba(185,151,83,0.1)", color: "rgb(120,90,30)" }}>
+            {prochaine.methode === "banktransfer"
+              ? "Ton virement est en route : Mollie t'a envoyé les coordonnées et la référence par mail. Il apparaîtra ici dès réception (1 à 3 jours ouvrés)."
+              : "Ton paiement est en cours de validation par la banque. Il apparaîtra ici dès confirmation."}
+          </p>
+        )}
+        {prochaine && !enAttente(prochaine) && (
+          <button type="button" disabled={!!enCours} onClick={() => lancer(prochaine.id, { action: "payer", paiementId: prochaine.id })}
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50 sm:w-auto"
+            style={{ background: VERT }}>
+            {enCours ? "Ouverture du paiement…" : `Payer ${prochaine.libelle.toLowerCase().startsWith("échéance") ? `l'échéance ${prochaine.libelle.match(/\d\/4/)?.[0] ?? ""}` : "le solde"} · ${euros(prochaine.montant)}`}
+            {!enCours && <ArrowRight size={14} />}
+          </button>
+        )}
+        <p className="mt-2 text-[11px] leading-4 text-black/40">
+          Bancontact ou virement (1 à 3 jours ouvrés). Chaque montant doit être payé avant sa date : sans paiement, pas d'accès au cours de la période.
+        </p>
+        {!d.paiements.some((p) => p.statut === "paye") && (
+          <button type="button" disabled={!!enCours} onClick={changerFormule}
+            className="mt-2 text-xs font-semibold underline underline-offset-2 disabled:opacity-40" style={{ color: VERT }}>
+            {enCours === "changer" ? "Un instant…" : "Changer de formule (une fois / 4 fois)"}
+          </button>
+        )}
+        {erreur && <p className="mt-2 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-600">{erreur}</p>}
+      </div>
+    );
+  }
+
+  // Choix de la formule
+  if (!d.formules) {
+    return (
+      <p className="mt-4 rounded-[14px] bg-black/[0.03] px-4 py-3 text-xs leading-5 text-black/55">
+        Les dates de paiement seront disponibles dès que le calendrier de l'année est publié. On te prévient par mail.
+      </p>
+    );
+  }
+  const f = d.formules;
+  const Option = ({ cle, titre, montant, sous, detail }: { cle: "unique" | "quatre"; titre: string; montant: string; sous: string; detail: string }) => (
+    <div className="flex flex-col rounded-[16px] bg-white p-4" style={{ border: cle === "unique" ? `1.5px solid ${OR}66` : "1px solid rgba(0,0,0,0.08)" }}>
+      <p className="text-sm font-bold text-black">{titre}</p>
+      <p className="mt-1 text-xl font-semibold" style={{ color: VERT }}>{montant}</p>
+      <p className="text-xs font-semibold" style={{ color: cle === "unique" ? OR : "rgba(0,0,0,0.45)" }}>{sous}</p>
+      <p className="mt-2 flex-1 text-[11px] leading-4 text-black/50">{detail}</p>
+      <button type="button" disabled={!!enCours} onClick={() => lancer(cle, { action: "choisir", formule: cle })}
+        className="mt-3 rounded-full px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50" style={{ background: VERT }}>
+        {enCours === cle ? "Ouverture du paiement…" : cle === "unique" ? "Payer en une fois" : "Payer en 4 fois"}
+      </button>
+    </div>
+  );
+  return (
+    <div className="mt-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Option cle="unique" titre="En une fois" montant={euros(f.unique.montant)}
+          sous={`−${f.reductionUnique} % · tu économises ${euros(f.economie)}`}
+          detail={`À payer avant le ${dateFr(f.unique.echeance)}.`} />
+        <Option cle="quatre" titre="En 4 fois" montant={`4 × ${euros(f.quatre[0].montant)}`}
+          sous="une échéance par période"
+          detail={`Avant le ${f.quatre.map((e) => dateFr(e.echeance)).join(", ")}.`} />
+      </div>
+      <p className="mt-2 text-[11px] leading-4 text-black/40">
+        Bancontact ou virement. Chaque montant doit être payé avant sa date : sans paiement, pas d'accès au cours de la période.
+      </p>
+      {erreur && <p className="mt-2 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-600">{erreur}</p>}
+    </div>
+  );
+}
+
 // ── Une demande ───────────────────────────────────────────────────────────────
 function CarteDemande({ d, paiementEnCours }: { d: DemandeResume; paiementEnCours: boolean }) {
   const m = message(d, paiementEnCours);
@@ -284,6 +451,7 @@ function CarteDemande({ d, paiementEnCours }: { d: DemandeResume; paiementEnCour
       </div>
 
       {montrerAcompte && <BlocAcompte d={d as DemandeResume & { recap: RecapPrix }} />}
+      {["groupe_confirme", "inscrit"].includes(d.statut) && !(paiementEnCours && d.statut === "groupe_confirme") && <BlocSolde d={d} />}
     </div>
   );
 }
@@ -296,20 +464,33 @@ export default function MesDemandes({
   candidaturesArrondies: number;
   paiementEnCours?: boolean;        // retour de Mollie (?paiement=acompte)
 }) {
-  // Retour de Mollie : l'adresse contient ?paiement=acompte. Le webhook met
+  // Retour de Mollie : l'adresse contient ?paiement=acompte (ou =solde). Le webhook met
   // quelques secondes à confirmer ; en attendant on affiche « en vérification »
   // et on recharge la page une fois, 4 secondes plus tard.
   const [retourMollie, setRetourMollie] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("paiement") !== "acompte") return;
+    const type = new URLSearchParams(window.location.search).get("paiement");
+    if (!type) return;
     setRetourMollie(true);
-    const t = setTimeout(() => {
+    const recharger = () => {
       const url = new URL(window.location.href);
       url.searchParams.delete("paiement");
       window.location.replace(url.toString());
-    }, 4000);
+    };
+    // Solde : on demande nous-mêmes à Mollie où en est le paiement (03/12/2026),
+    // puis on recharge. Acompte : on laisse quelques secondes au webhook.
+    if (type === "solde") {
+      const aVerifier = demandes.filter((d) => ["groupe_confirme", "inscrit"].includes(d.statut));
+      Promise.allSettled(aVerifier.map((d) =>
+        fetch(`/api/candidature/paiement/${d.id}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verifier" }),
+        }),
+      )).finally(() => setTimeout(recharger, 800));
+      return;
+    }
+    const t = setTimeout(recharger, 4000);
     return () => clearTimeout(t);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   paiementEnCours = paiementEnCours || retourMollie;
 
   if (demandes.length === 0) {

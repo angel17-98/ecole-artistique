@@ -19,6 +19,7 @@ export const PRIX_PARCOURS: Record<string, number> = {
 };
 
 export const PRIX_PACK_STUDIO_ARTISTES = 200;
+/** Valeur par défaut : la valeur réelle se règle dans Direction → Réglages */
 export const ACOMPTE_POURCENTAGE = 10;
 
 export interface Remise {
@@ -48,7 +49,8 @@ const LIBELLE_REMISE: Record<string, string> = {
 
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 
-export function calculerPrix(parcours: string, pack: boolean, remises: Remise[]): RecapPrix | null {
+/** acomptePct : réglage « Acompte » (Direction → Réglages), 10 % par défaut */
+export function calculerPrix(parcours: string, pack: boolean, remises: Remise[], acomptePct: number = ACOMPTE_POURCENTAGE): RecapPrix | null {
   const base = PRIX_PARCOURS[parcours];
   if (!base) return null;
 
@@ -71,8 +73,80 @@ export function calculerPrix(parcours: string, pack: boolean, remises: Remise[])
   }
 
   total = Math.max(0, arrondi(total));
-  const acompte = arrondi((total * ACOMPTE_POURCENTAGE) / 100);
+  const acompte = arrondi((total * acomptePct) / 100);
   return { lignes, total, acompte, solde: arrondi(total - acompte) };
+}
+
+/** Solde réel : total de l'année moins l'acompte vraiment payé (s'il l'est) */
+export function soldeApresAcompte(recap: RecapPrix, acomptePaye: number | string | null | undefined): number {
+  const paye = acomptePaye != null ? Number(acomptePaye) : recap.acompte;
+  return Math.max(0, arrondi(recap.total - paye));
+}
+
+// ─── SOLDE : EN UNE FOIS OU EN 4 FOIS (03/12/2026) ───────────────────────────
+// Décisions d'Angélie :
+//   • en une fois : 10 % de réduction sur le solde (paramètre reduction_paiement_unique)
+//   • en 4 fois : une échéance par période de cours (périodes 1 à 4 du calendrier ;
+//     la 5e est la finalisation des projets, non facturée), à payer au plus tard
+//     15 jours avant le début de la période. Sans paiement, pas d'accès au cours.
+//   • une échéance dont la date est déjà passée au moment du choix est à payer
+//     dans les 7 jours.
+
+export const JOURS_AVANT_PERIODE = 15;
+export const DELAI_MINIMUM_JOURS = 7;
+
+export interface LigneEcheancier {
+  type: "unique" | "echeance";
+  numero: number;
+  libelle: string;
+  montant: number;
+  echeance: string;               // "AAAA-MM-JJ"
+}
+
+export interface Formules {
+  unique: LigneEcheancier;
+  quatre: LigneEcheancier[];
+  reductionUnique: number;        // en %
+  economie: number;               // € économisés en payant en une fois
+}
+
+const decaler = (iso: string, jours: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + jours);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * @param solde          reste à payer après l'acompte
+ * @param debutsPeriodes premier jour de cours des périodes 1 à 4 ("AAAA-MM-JJ")
+ * @param aujourdhui     "AAAA-MM-JJ"
+ */
+export function calculerFormules(solde: number, debutsPeriodes: string[], reductionUnique: number, aujourdhui: string): Formules | null {
+  if (debutsPeriodes.length < 4 || solde <= 0) return null;
+  const auPlusTot = decaler(aujourdhui, DELAI_MINIMUM_JOURS);
+  const dateLimite = (debutPeriode: string) => {
+    const d = decaler(debutPeriode, -JOURS_AVANT_PERIODE);
+    return d < auPlusTot ? auPlusTot : d;
+  };
+
+  const montantUnique = arrondi(solde * (1 - reductionUnique / 100));
+  const unique: LigneEcheancier = {
+    type: "unique", numero: 1,
+    libelle: `Solde de l'année en une fois (−${reductionUnique} %)`,
+    montant: montantUnique,
+    echeance: dateLimite(debutsPeriodes[0]),
+  };
+
+  // 4 montants égaux, la dernière échéance absorbe l'arrondi
+  const part = Math.floor((solde / 4) * 100) / 100;
+  const quatre: LigneEcheancier[] = [0, 1, 2, 3].map((i) => ({
+    type: "echeance", numero: i + 1,
+    libelle: `Échéance ${i + 1}/4 · période ${i + 1}`,
+    montant: i < 3 ? part : arrondi(solde - part * 3),
+    echeance: dateLimite(debutsPeriodes[i]),
+  }));
+
+  return { unique, quatre, reductionUnique, economie: arrondi(solde - montantUnique) };
 }
 
 export function euros(n: number): string {
