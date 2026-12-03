@@ -69,6 +69,23 @@ export default function PaiementsClient({ eleves, aujourdhui, filtreInitial = "t
   const dans15j = (() => { const d = new Date(`${aujourdhui}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 15); return d.toISOString().slice(0, 10); })();
   const aRappeler = eleves.filter((e) => e.prochaine && e.prochaine.echeance <= dans15j).length;
 
+  // Pourquoi un bouton est grisé (03/12/2026)
+  const confirmesSansFormule = eleves.filter((e) => e.statut === "groupe_confirme" && !e.formule);
+  const raisonDemandes = aDemander.length > 0 ? null
+    : confirmesSansFormule.length > 0 ? "Demande déjà envoyée à toutes les familles concernées."
+    : "Aucune famille au groupe confirmé n'attend de demande.";
+  const prochaineEcheance = eleves
+    .flatMap((e) => e.lignes.filter((l) => l.statut === "a_payer" && !l.enAttente).map((l) => l.echeance))
+    .sort()[0];
+  const raisonRappels = aRappeler > 0 ? null
+    : prochaineEcheance
+      ? (() => {
+          const d = new Date(`${prochaineEcheance}T00:00:00Z`);
+          d.setUTCDate(d.getUTCDate() - 15);
+          return `Prochaine échéance le ${dateFr(prochaineEcheance)} : rappels possibles à partir du ${dateFr(d.toISOString().slice(0, 10))}.`;
+        })()
+      : "Aucun montant à payer pour l'instant.";
+
   const totaux = useMemo(() => ({
     attendu: eleves.reduce((s, e) => s + e.totalDu, 0),
     encaisse: eleves.reduce((s, e) => s + e.paye, 0),
@@ -95,12 +112,13 @@ export default function PaiementsClient({ eleves, aujourdhui, filtreInitial = "t
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color: OR }}>Direction</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight text-black">Paiements</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-black/55">
+          <p className="mt-2 max-w-8xl text-sm leading-6 text-black/55">
             Acompte à l'acceptation, puis solde une fois le groupe confirmé : en une fois avec réduction, ou en 4 échéances
             (15 jours avant chaque période). Les paiements en ligne sont enregistrés automatiquement.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="flex max-w-[260px] flex-col gap-1">
           <button type="button" disabled={aDemander.length === 0 || !!enCours}
             onClick={() => {
               if (!confirm(`Envoyer la demande de paiement du solde à ${aDemander.length} famille${aDemander.length > 1 ? "s" : ""} (groupe confirmé, formule pas encore choisie) ?`)) return;
@@ -110,6 +128,9 @@ export default function PaiementsClient({ eleves, aujourdhui, filtreInitial = "t
             className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-30" style={{ background: VERT }}>
             <Send size={14} /> {enCours === "demandes" ? "Envoi…" : `Envoyer les demandes de paiement (${aDemander.length})`}
           </button>
+          {raisonDemandes && <p className="px-1 text-[11px] leading-4 text-black/40">{raisonDemandes}</p>}
+          </div>
+          <div className="flex max-w-[260px] flex-col gap-1">
           <button type="button" disabled={aRappeler === 0 || !!enCours}
             onClick={() => {
               if (!confirm("Envoyer un rappel pour chaque montant à payer dans les 15 jours ou en retard ? (au plus un rappel par semaine)")) return;
@@ -117,8 +138,10 @@ export default function PaiementsClient({ eleves, aujourdhui, filtreInitial = "t
             }}
             className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold disabled:opacity-30"
             style={{ color: VERT, border: `1px solid ${VERT}33` }}>
-            <BellRing size={14} /> {enCours === "rappels" ? "Envoi…" : "Envoyer les rappels"}
+            <BellRing size={14} /> {enCours === "rappels" ? "Envoi…" : `Envoyer les rappels${aRappeler > 0 ? ` (${aRappeler})` : ""}`}
           </button>
+          {raisonRappels && <p className="px-1 text-[11px] leading-4 text-black/40">{raisonRappels}</p>}
+          </div>
         </div>
       </div>
 

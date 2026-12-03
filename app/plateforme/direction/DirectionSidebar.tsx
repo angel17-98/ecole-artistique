@@ -1,5 +1,5 @@
 // app/plateforme/direction/DirectionSidebar.tsx
-// Menu latéral de la direction, réduit à 5 entrées le 03/12/2026 (demande
+// Menu latéral de la direction, réduit à 6 entrées le 03/12/2026 (demande
 // d'Angélie : trop d'entrées, on ne voyait pas tout). Les autres écrans
 // (Calendrier, Offres, Élèves, Profs, Communication) s'ouvrent depuis l'accueil.
 // Messages est gelé depuis le 10/11 (remplacé par WhatsApp) : plus dans le menu.
@@ -9,12 +9,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/plateforme/supabase/client";
-import { LayoutDashboard, FileText, Layers, Wallet, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, FileText, Layers, Wallet, Settings, LogOut, CalendarClock } from "lucide-react";
 
 const NAV = [
   { href: "/plateforme/direction", icon: LayoutDashboard, label: "Accueil", court: "Accueil", exact: true },
   { href: "/plateforme/direction/candidatures", icon: FileText, label: "Candidatures", court: "Candid.", alerte: true },
   { href: "/plateforme/direction/groupes", icon: Layers, label: "Groupes", court: "Groupes" },
+  { href: "/plateforme/direction/planning", icon: CalendarClock, label: "Planning", court: "Planning" },
   { href: "/plateforme/direction/paiements", icon: Wallet, label: "Paiements", court: "Paiem." },
   { href: "/plateforme/direction/reglages", icon: Settings, label: "Réglages", court: "Réglages" },
 ];
