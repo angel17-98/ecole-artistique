@@ -3,6 +3,7 @@
 // d'Angélie : trop d'entrées, on ne voyait pas tout). Les autres écrans
 // (Calendrier, Offres, Élèves, Profs, Communication) s'ouvrent depuis l'accueil.
 // Messages est gelé depuis le 10/11 (remplacé par WhatsApp) : plus dans le menu.
+// 28/12/2026 : icônes et libellés plus lisibles sur le fond sombre (demande d'Angélie).
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +13,6 @@ import { createClient } from "@/lib/plateforme/supabase/client";
 import { LayoutDashboard, FileText, Layers, Wallet, Settings, LogOut, CalendarClock } from "lucide-react";
 
 const NAV = [
-  { href: "/plateforme/direction", icon: LayoutDashboard, label: "Accueil", court: "Accueil", exact: true },
   { href: "/plateforme/direction/candidatures", icon: FileText, label: "Candidatures", court: "Candid.", alerte: true },
   { href: "/plateforme/direction/groupes", icon: Layers, label: "Groupes", court: "Groupes" },
   { href: "/plateforme/direction/planning", icon: CalendarClock, label: "Planning", court: "Planning" },
@@ -71,17 +71,17 @@ export default function DirectionSidebar({
         <span className="text-[10px] font-black tracking-wider text-white">CS</span>
       </Link>
 
-      <nav className="flex w-full flex-1 flex-col items-center gap-1 px-2">
+      <nav className="flex w-full flex-1 flex-col items-center gap-5 px-2">
         {NAV.map((item) => {
           const actif = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
           const compte = item.alerte ? aExaminer : 0;
           const Icon = item.icon;
           return (
             <Link key={item.href} href={item.href} title={item.label}
-              className="group relative flex h-[52px] w-full shrink-0 flex-col items-center justify-center rounded-[12px] transition-all duration-200"
-              style={{ background: actif ? "rgba(22,92,71,0.55)" : "transparent" }}>
-              <Icon size={18} strokeWidth={actif ? 2 : 1.5} style={{ color: actif ? "rgb(185,151,83)" : "rgba(255,255,255,0.35)" }} />
-              <span className="mt-1 text-[8px] font-medium tracking-wide" style={{ color: actif ? "rgba(185,151,83,0.8)" : "rgba(255,255,255,0.25)" }}>
+              className={`group relative flex h-[54px] w-full shrink-0 flex-col items-center justify-center rounded-[12px] transition-all duration-200 ${actif ? "" : "hover:bg-white/[0.08]"}`}
+              style={{ background: actif ? "rgba(22,92,71,0.7)" : "transparent" }}>
+              <Icon size={19} strokeWidth={actif ? 2.2 : 1.8} style={{ color: actif ? "rgb(214,182,116)" : "rgba(255,255,255,0.82)" }} />
+              <span className="mt-1 text-[9px] font-semibold tracking-wide" style={{ color: actif ? "rgb(214,182,116)" : "rgba(255,255,255,0.7)" }}>
                 {item.court}
               </span>
               {compte > 0 && (
@@ -113,8 +113,8 @@ export default function DirectionSidebar({
           )}
         </div>
         <button onClick={handleLogout} title="Déconnexion"
-          className="flex h-8 w-8 items-center justify-center rounded-[10px] transition-all hover:bg-white/5"
-          style={{ color: "rgba(255,255,255,0.2)" }}>
+          className="flex h-8 w-8 items-center justify-center rounded-[10px] transition-all hover:bg-white/10 hover:text-white"
+          style={{ color: "rgba(255,255,255,0.65)" }}>
           <LogOut size={14} />
         </button>
       </div>

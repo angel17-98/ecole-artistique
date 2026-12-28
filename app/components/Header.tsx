@@ -263,13 +263,12 @@ export default function Header() {
                 <>
                   <Link
                     href={monEspaceHref}
-                    className="hidden md:inline-flex items-center justify-center rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition duration-200 hover:bg-white/20"
-                  >
+                    className="hidden md:inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition duration-200 hover:bg-white/85"                  >
                     Mon espace
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="hidden xl:inline-flex items-center justify-center rounded-full border border-white/14 px-4 py-2.5 text-sm font-medium text-white/60 transition duration-200 hover:bg-white/10 hover:text-white"
+                    className="hidden xl:inline-flex items-center justify-center rounded-full border border-white/30 px-4 py-2.5 text-sm font-medium text-white/85 transition duration-200 hover:bg-white/10 hover:text-white"
                   >
                     Déconnexion
                   </button>

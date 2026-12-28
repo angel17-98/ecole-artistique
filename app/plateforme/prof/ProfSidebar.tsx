@@ -62,7 +62,7 @@ export default function ProfSidebar({
       </Link>
 
       {/* Nav */}
-      <nav className="flex flex-col items-center gap-1 flex-1 w-full px-2">
+      <nav className="flex flex-col items-center gap-5 flex-1 w-full px-2">
         {NAV.map((item) => {
           const isActive = item.exact
             ? pathname === item.href
@@ -72,12 +72,12 @@ export default function ProfSidebar({
 
           return (
             <Link key={item.href} href={item.href} title={item.label}
-              className="group relative flex flex-col items-center justify-center w-full h-[52px] rounded-[12px] transition-all duration-200 shrink-0"
-              style={{ background: isActive ? "rgba(22,92,71,0.55)" : "transparent" }}>
-              <Icon size={18} strokeWidth={isActive ? 2 : 1.5}
-                style={{ color: isActive ? "rgb(185,151,83)" : "rgba(255,255,255,0.35)" }} />
-              <span className="text-[8px] mt-1 font-medium tracking-wide"
-                style={{ color: isActive ? "rgba(185,151,83,0.8)" : "rgba(255,255,255,0.25)" }}>
+              className={`group relative flex flex-col items-center justify-center w-full h-[54px] rounded-[12px] transition-all duration-200 shrink-0 ${isActive ? "" : "hover:bg-white/[0.08]"}`}
+              style={{ background: isActive ? "rgba(22,92,71,0.7)" : "transparent" }}>
+              <Icon size={19} strokeWidth={isActive ? 2.2 : 1.8}
+                style={{ color: isActive ? "rgb(214,182,116)" : "rgba(255,255,255,0.82)" }} />
+              <span className="text-[9px] mt-1 font-semibold tracking-wide"
+                style={{ color: isActive ? "rgb(214,182,116)" : "rgba(255,255,255,0.7)" }}>
                 {item.label.slice(0, 6)}
               </span>
               {alertCount > 0 && (
@@ -113,8 +113,8 @@ export default function ProfSidebar({
           )}
         </div>
         <button onClick={handleLogout} title="Déconnexion"
-          className="flex items-center justify-center w-8 h-8 rounded-[10px] transition-all hover:bg-white/5"
-          style={{ color: "rgba(255,255,255,0.2)" }}>
+          className="flex items-center justify-center w-8 h-8 rounded-[10px] transition-all hover:bg-white/10 hover:text-white"
+          style={{ color: "rgba(255,255,255,0.65)" }}>
           <LogOut size={14} />
         </button>
       </div>
