@@ -81,7 +81,7 @@ export default function EleveSidebar({
       {/* Nav */}
       <nav className="flex flex-col items-center gap-5 flex-1 w-full px-2">
         {NAV.map((item) => {
-          const isActive = item.exact
+          const isActive = ("exact" in item && item.exact)
             ? pathname === item.href
             : pathname === item.href || pathname.startsWith(item.href + "/");
           const alertCount = item.alertKey === "messages" ? messagesNonLus : 0;
