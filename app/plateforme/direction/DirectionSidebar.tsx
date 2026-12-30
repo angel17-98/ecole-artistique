@@ -13,6 +13,8 @@ import { createClient } from "@/lib/plateforme/supabase/client";
 import { LayoutDashboard, FileText, Layers, Wallet, Settings, LogOut, CalendarClock } from "lucide-react";
 
 const NAV = [
+  //Première ligne doit avoir exact: true
+  { href: "/plateforme/direction", icon: LayoutDashboard, label: "Accueil", court: "Accueil", exact: true },
   { href: "/plateforme/direction/candidatures", icon: FileText, label: "Candidatures", court: "Candid.", alerte: true },
   { href: "/plateforme/direction/groupes", icon: Layers, label: "Groupes", court: "Groupes" },
   { href: "/plateforme/direction/planning", icon: CalendarClock, label: "Planning", court: "Planning" },

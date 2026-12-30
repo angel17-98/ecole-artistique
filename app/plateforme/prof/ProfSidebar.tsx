@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 const NAV = [
+  //Première ligne doit avoir exact: true
   { href: "/plateforme/prof",              icon: LayoutDashboard, label: "Dashboard", exact: true },
   { href: "/plateforme/prof/planning",     icon: CalendarDays,    label: "Planning" },
   { href: "/plateforme/prof/creneaux",     icon: Clock,           label: "Créneaux" },
