@@ -2,12 +2,16 @@
 // 28/12/2026 : le pied de page est masqué dans les espaces connectés par
 // MasquerSurPlateforme (qui suit chaque changement de page), et non plus par
 // l'en-tête x-pathname, qui ne se mettait pas à jour en navigant.
+// 30/12/2026 : l'appel à headers() est gardé exprès. Il rend toutes les pages
+// dynamiques, comme avant ; sans lui, Next.js pré-génère certaines pages au
+// build (ex. /plateforme/register) et le build échoue sur useSearchParams.
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import MasquerSurPlateforme from "./components/MasquerSurPlateforme";
+import { headers } from "next/headers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,11 +29,13 @@ export const metadata: Metadata = {
     "Centre artistique musical dédié à la création, à l'expression et à l'artiste complet.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await headers(); // garde toutes les pages dynamiques (voir plus haut)
+
   return (
     <html lang="fr">
       <body
