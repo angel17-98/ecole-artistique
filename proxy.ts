@@ -79,6 +79,10 @@ export async function proxy(req: NextRequest) {
     "/plateforme/reset-password",
     "/plateforme/inscription",
     "/plateforme/candidature",
+    // 30/12/2026 : les liens de connexion reçus par mail passent par ici, donc
+    // forcément sans être connecté. Sans cette ligne, ils menaient à la page de
+    // connexion au lieu d'ouvrir la session.
+    "/plateforme/auth",
   ];
 
   const isPublicRoute = publicRoutes.some(r => pathname.startsWith(r));

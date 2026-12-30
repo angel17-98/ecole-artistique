@@ -7,6 +7,9 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { COLONNES_DOSSIER } from "@/lib/dossier";
+import { chargerGroupes, parcoursParSlug } from "@/lib/catalogue-serveur";
+import { groupesDemandes } from "@/lib/groupes";
+import { optionsChoisies } from "@/lib/tarifs";
 import DossierCandidatureClient from "./DossierCandidatureClient";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +27,15 @@ export default async function DossierCandidaturePage({ params }: { params: Promi
 
   const { data: c } = await supabaseAdmin
     .from("candidatures")
-    .select(`id, user_id, statut, prenom, nom, telephone, tranche, jours_possibles, pack_studio_artistes, ${COLONNES_DOSSIER}`)
+    .select(`id, user_id, statut, prenom, nom, telephone, tranche, jours_possibles, groupes_souhaites, options, pack_studio_artistes, ${COLONNES_DOSSIER}`)
     .eq("id", id)
     .maybeSingle();
 
   if (!c || c.user_id !== user.id) notFound();
+
+  // Ce que demande la fiche du parcours (Direction → Parcours & groupes)
+  const [fiche, groupes] = await Promise.all([parcoursParSlug(c.parcours), chargerGroupes(true)]);
+  const choisies = optionsChoisies(c as any, fiche);
 
   return (
     <DossierCandidatureClient
@@ -39,9 +46,11 @@ export default async function DossierCandidaturePage({ params }: { params: Promi
         nom: c.nom,
         email: user.email ?? "",
         telephone: c.telephone ?? "",
-        tranche: c.tranche ?? null,
-        jours: c.jours_possibles ?? [],
-        pack: !!c.pack_studio_artistes,
+        parcoursNom: fiche?.nom ?? c.parcours,
+        groupes: groupesDemandes(c as any, groupes.filter((g) => g.parcours_id === fiche?.id)),
+        options: (fiche?.options ?? []).filter((o) => choisies.includes(o.cle)).map((o) => o.libelle),
+        regles: fiche ? { evaluations: fiche.evaluations, video_requise: fiche.video_requise } : null,
+        videoConsigne: fiche?.video_consigne ?? null,
         dossier: {
           parcours: c.parcours,
           pourquoi: c.pourquoi, projet: c.projet, esprit_creastar: c.esprit_creastar,

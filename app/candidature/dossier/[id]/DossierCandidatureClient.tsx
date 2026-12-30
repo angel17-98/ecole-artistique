@@ -2,16 +2,18 @@
 // app/candidature/dossier/[id]/DossierCandidatureClient.tsx
 // Compléter le dossier (18/11/2026) : 4 parties qui s'enregistrent séparément
 // (motivation, niveau, vidéo, infos pratiques), puis « Envoyer mon dossier ».
+// 30/12/2026 (catalogue, étape 3) : les parties, les disciplines et la consigne
+// vidéo viennent de la fiche du parcours.
 
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PARCOURS_LABELS, TRANCHES, JOURS_PARCOURS, horaireDeTranche, estParcoursAnnuel, estTranche, type EvalKey } from "@/lib/grille";
+import type { EvalKey } from "@/lib/grille";
 import {
-  SECTIONS, MIN_POURQUOI, MIN_PROJET, MIN_ESPRIT, VIDEO_MAX, VIDEO_TYPES, JUSTIF_MAX, JUSTIF_TYPES,
+  MIN_POURQUOI, MIN_PROJET, MIN_ESPRIT, VIDEO_MAX, VIDEO_TYPES, JUSTIF_MAX, JUSTIF_TYPES,
   LIEN_VIDEO_VALIDE, STATUT_DOSSIER_INCOMPLET,
-  disciplinesDuParcours, etatDossier, nbSectionsCompletes,
-  type DonneesDossier, type SectionDossier,
+  disciplinesDuParcours, etatDossier, nbSectionsCompletes, sectionsDuDossier,
+  type DonneesDossier, type ReglesDossier, type SectionDossier,
 } from "@/lib/dossier";
 
 interface Props {
@@ -22,9 +24,11 @@ interface Props {
     nom: string;
     email: string;
     telephone: string;
-    tranche: string | null;
-    jours: string[];
-    pack: boolean;
+    parcoursNom: string;
+    groupes: string[];
+    options: string[];
+    regles: ReglesDossier | null;
+    videoConsigne: string | null;
     dossier: DonneesDossier;
   };
 }
@@ -77,26 +81,24 @@ function BoutonEnregistrer({ enCours, onClick }: { enCours: boolean; onClick: ()
 export default function DossierCandidatureClient({ candidature }: Props) {
   const router = useRouter();
   const [dossier, setDossier] = useState<DonneesDossier>(candidature.dossier);
-  const etat = etatDossier(dossier);
+  const { regles } = candidature;
+  const SECTIONS = sectionsDuDossier(regles);
+  const etat = etatDossier(dossier, regles);
   const premiereIncomplete = SECTIONS.find((s) => !etat[s.id])?.id ?? null;
   const [ouverte, setOuverte] = useState<SectionDossier | null>(premiereIncomplete);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<{ section: string; message: string } | null>(null);
   const [envoye, setEnvoye] = useState(candidature.statut !== STATUT_DOSSIER_INCOMPLET);
 
-  const parcoursLabel = PARCOURS_LABELS[dossier.parcours] ?? dossier.parcours;
-  const tranche = estTranche(candidature.tranche) ? candidature.tranche : null;
-  const joursLabel = estParcoursAnnuel(dossier.parcours)
-    ? JOURS_PARCOURS[dossier.parcours].filter((j) => candidature.jours.includes(j.id)).map((j) => j.label.toLowerCase()).join(" ou ")
-    : "";
-  const nbFaites = nbSectionsCompletes(dossier);
+  const parcoursLabel = candidature.parcoursNom;
+  const nbFaites = nbSectionsCompletes(dossier, regles);
   const complet = nbFaites === SECTIONS.length;
 
   // ── Champs locaux ──
   const [pourquoi, setPourquoi] = useState(dossier.pourquoi ?? "");
   const [projet, setProjet] = useState(dossier.projet ?? "");
   const [esprit, setEsprit] = useState(dossier.esprit_creastar ?? "");
-  const disciplines = disciplinesDuParcours(dossier.parcours);
+  const disciplines = disciplinesDuParcours(dossier.parcours, regles);
   const [evals, setEvals] = useState<Record<EvalKey, number>>({
     eval_chant: dossier.eval_chant ?? 0, eval_danse: dossier.eval_danse ?? 0, eval_theatre: dossier.eval_theatre ?? 0,
     eval_ecriture: dossier.eval_ecriture ?? 0, eval_scenique: dossier.eval_scenique ?? 0, eval_studio: dossier.eval_studio ?? 0,
@@ -134,7 +136,7 @@ export default function DossierCandidatureClient({ candidature }: Props) {
       const nouveau = { ...dossier, ...pick(corps) };
       setDossier(nouveau);
       // On ouvre la partie suivante qui reste à faire
-      const suivante = SECTIONS.find((s) => s.id !== section && !etatDossier(nouveau)[s.id])?.id ?? null;
+      const suivante = SECTIONS.find((s) => s.id !== section && !etatDossier(nouveau, regles)[s.id])?.id ?? null;
       setOuverte(suivante);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -278,9 +280,13 @@ export default function DossierCandidatureClient({ candidature }: Props) {
         </h1>
         <p className="mt-2 text-sm leading-7 text-black/60">
           Parcours {parcoursLabel}
-          {tranche ? ` · ${TRANCHES.find((t) => t.id === tranche)?.label} · ${joursLabel} de ${horaireDeTranche(tranche)}` : ""}
-          {candidature.pack ? " · Pack Studio & Artistes" : ""}
+          {candidature.options.length ? ` · ${candidature.options.join(", ")}` : ""}
         </p>
+        {candidature.groupes.length > 0 && (
+          <p className="text-sm leading-7 text-black/60">
+            {candidature.groupes.length > 1 ? "Groupes possibles" : "Groupe"} : {candidature.groupes.join(" ou ")}
+          </p>
+        )}
         <p className="mt-1 text-sm text-black/50">Chaque partie s&apos;enregistre à part : tu peux t&apos;arrêter et revenir quand tu veux.</p>
 
         {/* Progression */}
@@ -366,9 +372,9 @@ export default function DossierCandidatureClient({ candidature }: Props) {
 
                     {s.id === "video" && (
                       <>
-                        <p className="text-sm leading-6 text-black/50">
-                          Une à deux minutes, filmée au téléphone, ça suffit : présente-toi, chante, danse ou joue ce que tu veux.
-                          On ne cherche pas la perfection, on veut faire ta connaissance.
+                        <p className="whitespace-pre-line text-sm leading-6 text-black/50">
+                          {candidature.videoConsigne?.trim()
+                            || "Une à deux minutes, filmée au téléphone, ça suffit : présente-toi, chante, danse ou joue ce que tu veux. On ne cherche pas la perfection, on veut faire ta connaissance."}
                         </p>
                         {(dossier.video_url || dossier.video_link) && (
                           <p className="rounded-[14px] bg-primary/6 px-4 py-3 text-sm text-primary">

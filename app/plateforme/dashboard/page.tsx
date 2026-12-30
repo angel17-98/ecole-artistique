@@ -1,4 +1,3 @@
-
 // app/plateforme/dashboard/page.tsx
 // 02/12/2026 : charge toutes les demandes d'inscription du compte (et plus une
 // seule), avec l'avancement du dossier, le prix après remises et l'acompte,
@@ -7,7 +6,7 @@
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { redirect } from "next/navigation";
-import { COLONNES_DOSSIER, SECTIONS, etatDossier, type DonneesDossier } from "@/lib/dossier";
+import { COLONNES_DOSSIER, etatDossier, sectionsDuDossier, type DonneesDossier } from "@/lib/dossier";
 import { remisesParCandidature } from "@/lib/acompte";
 import { calculerPrix, calculerFormules, optionsChoisies, soldeApresAcompte } from "@/lib/tarifs";
 import { lignesPaiement, debutsPeriodes, reductionUnique, aujourdhui } from "@/lib/paiements";
@@ -61,8 +60,10 @@ export default async function DashboardPage() {
   ]);
 
   const demandes: DemandeResume[] = lignes.map((c) => {
-    const etat = etatDossier(c as DonneesDossier);
     const p = cat.parSlug[c.parcours] ?? null;
+    // Parties du dossier demandées par la fiche du parcours (30/12/2026)
+    const etat = etatDossier(c as DonneesDossier, p);
+    const sections = sectionsDuDossier(p);
     const recap = calculerPrix(p, optionsChoisies(c, p), remises[c.id] ?? [], acomptePct);
     const g = c.groupe_id ? cat.groupeParId[c.groupe_id] : null;
     const lignesSolde = paiements.filter((p) => p.candidature_id === c.id);
@@ -84,9 +85,9 @@ export default async function DashboardPage() {
       statut: c.statut,
       tranche: c.tranche ?? null,
       pack: !!c.pack_studio_artistes,
-      sectionsFaites: SECTIONS.filter((s) => etat[s.id]).length,
-      sectionsTotal: SECTIONS.length,
-      sectionsManquantes: SECTIONS.filter((s) => !etat[s.id]).map((s) => s.titre),
+      sectionsFaites: sections.filter((s) => etat[s.id]).length,
+      sectionsTotal: sections.length,
+      sectionsManquantes: sections.filter((s) => !etat[s.id]).map((s) => s.titre),
       placeExpireAt: c.place_expire_at ?? null,
     };
   });

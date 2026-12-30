@@ -1,18 +1,15 @@
-
 "use client";
 // app/candidature/CandidatureClient.tsx
 // Inscription aux parcours — TEMPS 1 (18/11/2026) : une seule page, 2 minutes.
-//   1. Qui s'inscrit ?   2. Quel parcours ?   3. Groupe et jours   4. Contact
+//   1. Qui s'inscrit ?   2. Quel parcours ?   3. Quels groupes ?   4. Contact
+// 30/12/2026 : parcours, groupes et options viennent du catalogue (voir page.tsx).
 // Ensuite, on arrive sur le dossier à compléter (/candidature/dossier/[id]).
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  PARCOURS_ANNUELS, TRANCHES, JOURS_PARCOURS,
-  ageAu, trancheConseillee, horaireDeTranche, estParcoursAnnuel,
-  type ParcoursAnnuel, type Tranche,
-} from "@/lib/grille";
+import { ageAu } from "@/lib/grille";
+import { JOURS, ageDansGroupe, agesTexte, euros, horaireGroupe, type GroupeCatalogue, type ParcoursCatalogue } from "@/lib/catalogue";
 import { STATUT_DOSSIER_INCOMPLET } from "@/lib/dossier";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -32,13 +29,27 @@ interface Connecte {
   enCours: { id: string; eleve_id: string; parcours: string; statut: string }[];
 }
 
+export interface ParcoursFormulaire
+  extends Pick<ParcoursCatalogue, "slug" | "nom" | "accroche" | "options" | "age_min" | "age_max" | "age_sur_niveau"> {
+  ouvert: boolean;
+  bientot: boolean;
+  ouvertureLe: string | null;   // « AAAA-MM-JJ »
+  groupes: Pick<GroupeCatalogue, "id" | "nom" | "jour" | "heure_debut" | "heure_fin" | "age_min" | "age_max">[];
+}
+
 interface Props {
   connecte: Connecte | null;
+  parcours: ParcoursFormulaire[];
   parcoursInitial: string | null;
 }
 
-/** Supplément de l'option Comédie musicale (même valeur que sur la page des parcours) */
-const PACK_SUPPLEMENT = 200;
+const basculer = (liste: string[], id: string) => (liste.includes(id) ? liste.filter((x) => x !== id) : [...liste, id]);
+
+/** « ouverture le 1 avril » ou « inscriptions bientôt » */
+const texteOuverture = (p: ParcoursFormulaire) =>
+  p.ouvertureLe
+    ? `ouverture le ${new Date(`${p.ouvertureLe}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" })}`
+    : "inscriptions bientôt";
 
 // ─── PETITS COMPOSANTS ────────────────────────────────────────────────────────
 
@@ -86,7 +97,7 @@ function Bloc({ numero, titre, children }: { numero: number; titre: string; chil
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export default function CandidatureClient({ connecte, parcoursInitial }: Props) {
+export default function CandidatureClient({ connecte, parcours, parcoursInitial }: Props) {
   const router = useRouter();
   const eleves = connecte?.eleves ?? [];
 
@@ -98,12 +109,12 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
   const [dateNaissance, setDateNaissance] = useState("");
 
   // 2. Parcours
-  const [parcours, setParcours] = useState<ParcoursAnnuel | null>(estParcoursAnnuel(parcoursInitial) ? parcoursInitial : null);
-  const [pack, setPack] = useState(false);
+  const [slug, setSlug] = useState<string | null>(parcoursInitial);
+  const [options, setOptions] = useState<string[]>([]);
 
-  // 3. Groupe et jours
-  const [trancheChoisie, setTrancheChoisie] = useState<Tranche | null>(null);
-  const [jours, setJours] = useState<string[]>([]);
+  // 3. Groupes possibles
+  const [groupes, setGroupes] = useState<string[]>([]);
+  const [voirTout, setVoirTout] = useState(false);
 
   // 4. Contact
   const [prenomParent, setPrenomParent] = useState("");
@@ -121,28 +132,33 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
   const dateEffective = eleve?.date_naissance ?? dateNaissance;
   const doitSaisirDate = !eleve || !eleve.date_naissance;
   const age = dateEffective ? ageAu(dateEffective) : null;
-  const conseillee = trancheConseillee(age);
-  const tranche = trancheChoisie ?? conseillee;
   const prenomEleve = eleve?.prenom ?? prenom.trim();
-  const joursParcours = parcours ? JOURS_PARCOURS[parcours] : [];
+  const choisi = parcours.find((p) => p.slug === slug && p.ouvert) ?? null;
+  const tropJeune = age !== null && !!choisi && choisi.age_min !== null && age < choisi.age_min;
+  const horsAge = tropJeune || (age !== null && !!choisi && choisi.age_max !== null && age > choisi.age_max);
+
+  // Groupes de son âge d'abord ; les autres se déplient. Un groupe coché reste toujours visible.
+  const conseilles = age !== null && choisi ? choisi.groupes.filter((g) => ageDansGroupe(age, g)) : [];
+  const groupesAffiches = !choisi ? []
+    : voirTout || conseilles.length === 0 ? choisi.groupes
+    : choisi.groupes.filter((g) => conseilles.includes(g) || groupes.includes(g.id));
 
   // Demande déjà commencée pour cet élève et ce parcours ?
-  const dejaEnCours = parcours && eleve
-    ? connecte?.enCours.find((c) => c.eleve_id === eleve.id && c.parcours === parcours) ?? null
+  const dejaEnCours = choisi && eleve
+    ? connecte?.enCours.find((c) => c.eleve_id === eleve.id && c.parcours === choisi.slug) ?? null
     : null;
 
-  const choisirParcours = (p: ParcoursAnnuel) => {
-    setParcours(p);
-    setJours((j) => j.filter((x) => JOURS_PARCOURS[p].some((d) => d.id === x)));
-    if (p !== "comedie-musicale") setPack(false);
+  const choisirParcours = (nouveau: string) => {
+    if (nouveau === slug) return;
+    setSlug(nouveau);
+    setGroupes([]);
+    setOptions([]);
+    setVoirTout(false);
   };
-
-  const toggleJour = (id: string) =>
-    setJours((j) => (j.includes(id) ? j.filter((x) => x !== id) : [...j, id]));
 
   const nouvelEleve = !connecte || eleveId === "nouveau";
   const valide =
-    !!parcours && !!tranche && jours.length > 0 && !dejaEnCours &&
+    !!choisi && (choisi.groupes.length === 0 || groupes.length > 0) && !dejaEnCours &&
     (!nouvelEleve || (prenom.trim() && nom.trim())) &&
     (!doitSaisirDate || (dateNaissance && age !== null)) &&
     (connecte
@@ -152,8 +168,12 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
 
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valide) {
-      setErreur("Il manque une information : vérifie les champs marqués d'une étoile.");
+    if (!valide || !choisi) {
+      setErreur(
+        !choisi ? "Choisis un parcours."
+        : dejaEnCours ? `Une demande est déjà en cours pour ${prenomEleve} dans ce parcours.`
+        : choisi.groupes.length > 0 && groupes.length === 0 ? "Coche au moins un groupe possible."
+        : "Il manque une information : vérifie les champs marqués d'une étoile.");
       return;
     }
     setEnvoi(true);
@@ -166,7 +186,7 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
           eleveId: connecte && eleveId !== "nouveau" ? eleveId : null,
           prenom, nom,
           dateNaissance: doitSaisirDate ? dateNaissance : null,
-          parcours, tranche, jours, pack,
+          parcours: choisi.slug, groupes, options,
           pourQui, prenomParent, nomParent,
           email: connecte ? null : email,
           telephone,
@@ -216,6 +236,29 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
     );
   }
 
+  // ─── AUCUN PARCOURS OUVERT ──────────────────────────────────────────────────
+  if (!parcours.some((p) => p.ouvert)) {
+    return (
+      <main className="flex min-h-[70vh] items-center justify-center bg-[rgb(239,244,239)] px-6 py-24">
+        <div className="w-full max-w-lg rounded-[28px] border border-black/8 bg-white p-8 text-center shadow-[0_8px_40px_rgba(0,0,0,0.06)] sm:p-10">
+          <h1 className="text-2xl font-semibold tracking-tight text-black">
+            {parcours.length > 0 ? "Les inscriptions ouvrent bientôt" : "Les inscriptions sont fermées"}
+          </h1>
+          {parcours.length > 0 && (
+            <ul className="mt-5 space-y-2 text-sm text-black/65">
+              {parcours.map((p) => <li key={p.slug}><strong className="text-black/80">{p.nom}</strong> · {texteOuverture(p)}</li>)}
+            </ul>
+          )}
+          <p className="mt-5 text-sm leading-7 text-black/60">Une question en attendant ? Écris-nous, on te répond avec plaisir.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/cours/parcours" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold !text-white transition hover:bg-primary-strong">Découvrir les parcours</Link>
+            <Link href="/contact" className="rounded-full border border-black/12 px-6 py-3 text-sm font-semibold text-black/70 transition hover:border-black/25">Nous contacter</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   // ─── FORMULAIRE ─────────────────────────────────────────────────────────────
   return (
     <main className="min-h-screen bg-[rgb(239,244,239)] px-6 pb-20 pt-12 md:px-10">
@@ -225,7 +268,7 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
           S&apos;inscrire en deux minutes
         </h1>
         <p className="mt-3 text-sm leading-7 text-black/60 sm:text-base">
-          Commence par ces quelques infos. Ensuite, tu complètes le dossier (motivation, niveau, une courte vidéo)
+          Commence par ces quelques infos. Ensuite, tu complètes le dossier
           à ton rythme, depuis ton espace.
         </p>
         {!connecte && (
@@ -275,40 +318,46 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
                 <input type="date" className={champ} value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} />
               </div>
             )}
-
-            {age !== null && age < 12 && (
-              <p className="rounded-[14px] bg-[rgb(239,244,239)] px-4 py-3 text-sm leading-6 text-black/65">
-                À {age} ans à la rentrée, {prenomEleve || "l'élève"} est plus jeune que les groupes des parcours (dès 12 ans).
-                Pour les 8–12 ans, on propose l&apos;<strong>initiation</strong> le mercredi après-midi, et l&apos;
-                <strong>éveil musical</strong> pour les 4–8 ans. Tu peux tout de même t&apos;inscrire : la direction en
-                discutera avec toi.
-              </p>
-            )}
           </Bloc>
 
           {/* ── 2. PARCOURS ── */}
           <Bloc numero={2} titre="Quel parcours ?">
             <div className="grid gap-2.5">
-              {PARCOURS_ANNUELS.map((p) => (
-                <Choix key={p.id} actif={parcours === p.id} onClick={() => choisirParcours(p.id)} titre={p.label} sousTitre={p.accroche} />
+              {parcours.map((p) => p.ouvert ? (
+                <Choix key={p.slug} actif={choisi?.slug === p.slug} onClick={() => choisirParcours(p.slug)} titre={p.nom} sousTitre={p.accroche ?? undefined} />
+              ) : (
+                <div key={p.slug} className="rounded-[16px] border border-dashed border-black/12 px-4 py-3.5">
+                  <span className="block text-sm font-semibold text-black/45">{p.nom} · {texteOuverture(p)}</span>
+                  {p.accroche && <span className="mt-0.5 block text-xs leading-5 text-black/45">{p.accroche}</span>}
+                </div>
               ))}
             </div>
             <p className="text-xs text-black/45">
-              Les deux parcours en détail :{" "}
-              <Link href="/cours/parcours" className="font-semibold text-primary hover:underline">comparer Full Artist et Comédie musicale</Link>
+              <Link href="/cours/parcours" className="font-semibold text-primary hover:underline">Découvrir les parcours en détail</Link>
             </p>
 
-            {parcours === "comedie-musicale" && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-[16px] border px-4 py-3.5"
+            {choisi?.options.map((o) => (
+              <label key={o.cle} className="flex cursor-pointer items-start gap-3 rounded-[16px] border px-4 py-3.5"
                 style={{ borderColor: "rgba(185,151,83,0.35)", background: "rgba(185,151,83,0.07)" }}>
-                <input type="checkbox" className="mt-1 h-4 w-4 accent-[rgb(185,151,83)]" checked={pack} onChange={(e) => setPack(e.target.checked)} />
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-[rgb(185,151,83)]" checked={options.includes(o.cle)} onChange={() => setOptions((x) => basculer(x, o.cle))} />
                 <span>
-                  <span className="block text-sm font-semibold text-black/80">Ajouter le Pack Studio &amp; Artistes (+{PACK_SUPPLEMENT} €)</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-black/50">
-                    Le studio d&apos;enregistrement et les deux interventions d&apos;artistes invités du Full Artist. Places limitées.
-                  </span>
+                  <span className="block text-sm font-semibold text-black/80">Ajouter : {o.libelle} (+{euros(o.prix)})</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-black/50">En option, pour toute l&apos;année.</span>
                 </span>
               </label>
+            ))}
+
+            {choisi && horsAge && (
+              <p className="rounded-[14px] bg-[rgb(239,244,239)] px-4 py-3 text-sm leading-6 text-black/65">
+                {prenomEleve || "L'élève"} aura {age} ans à la rentrée, et ce parcours s&apos;adresse aux{" "}
+                {agesTexte(choisi.age_min, choisi.age_max)}.{" "}
+                {tropJeune && choisi.age_sur_niveau
+                  ? "On accepte plus jeune selon le niveau : la direction décidera avec toi à partir du dossier."
+                  : "Tu peux tout de même envoyer ta demande : la direction en discutera avec toi."}
+                {tropJeune && age !== null && age < 12 && (
+                  <> Pour les 8–12 ans, il y a aussi l&apos;<strong>initiation</strong> le mercredi après-midi, et l&apos;<strong>éveil musical</strong> pour les 4–8 ans.</>
+                )}
+              </p>
             )}
 
             {dejaEnCours && (
@@ -321,50 +370,47 @@ export default function CandidatureClient({ connecte, parcoursInitial }: Props) 
             )}
           </Bloc>
 
-          {/* ── 3. GROUPE ET JOURS ── */}
-          <Bloc numero={3} titre="Groupe et jours">
-            <div>
-              <Label required>Groupe d&apos;âge</Label>
-              {conseillee && (
-                <p className="-mt-1 mb-3 text-xs leading-5 text-black/50">
-                  On te conseille le groupe {TRANCHES.find((t) => t.id === conseillee)?.label}. Tu peux en choisir un autre :
-                  la direction confirmera.
+          {/* ── 3. GROUPES ── */}
+          <Bloc numero={3} titre="Quels groupes sont possibles ?">
+            {!choisi ? (
+              <p className="text-sm text-black/45">Choisis d&apos;abord un parcours.</p>
+            ) : choisi.groupes.length === 0 ? (
+              <p className="text-sm leading-6 text-black/60">Les horaires de ce parcours seront annoncés prochainement. Tu peux déjà envoyer ta demande.</p>
+            ) : (
+              <div>
+                <p className="mb-3 text-xs leading-5 text-black/50">
+                  Coche tous les groupes où {prenomEleve ? `${prenomEleve} peut` : "tu peux"} venir. Plus tu en coches, plus on a de
+                  chances de te trouver une place. Les âges sont indicatifs : la direction confirme le groupe selon le niveau.
                 </p>
-              )}
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {TRANCHES.map((t) => (
-                  <Choix key={t.id} actif={tranche === t.id} onClick={() => setTrancheChoisie(t.id)}
-                    titre={t.label + (t.id === conseillee ? " · conseillé" : "")} sousTitre={t.horaire} />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <Label required>Jours possibles</Label>
-              {parcours ? (
-                <>
-                  <p className="-mt-1 mb-3 text-xs leading-5 text-black/50">
-                    Coche tous les jours où {prenomEleve || "tu"} peux venir{tranche ? `, de ${horaireDeTranche(tranche)}` : ""}.
-                    Plus tu en coches, plus on a de chances de te trouver une place.
-                  </p>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {joursParcours.map((j) => (
-                      <button key={j.id} type="button" onClick={() => toggleJour(j.id)} aria-pressed={jours.includes(j.id)}
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {groupesAffiches.map((g) => {
+                    const on = groupes.includes(g.id);
+                    return (
+                      <button key={g.id} type="button" onClick={() => setGroupes((x) => basculer(x, g.id))} aria-pressed={on}
                         className={`flex items-center gap-3 rounded-[16px] border px-4 py-3.5 text-left transition ${
-                          jours.includes(j.id) ? "border-primary bg-primary/6 ring-2 ring-primary/15" : "border-black/10 bg-white hover:border-black/20"
+                          on ? "border-primary bg-primary/6 ring-2 ring-primary/15" : "border-black/10 bg-white hover:border-black/20"
                         }`}>
-                        <span className={`flex h-5 w-5 items-center justify-center rounded-[6px] border text-xs ${
-                          jours.includes(j.id) ? "border-primary bg-primary !text-white" : "border-black/20"
-                        }`}>{jours.includes(j.id) ? "✓" : ""}</span>
-                        <span className="text-sm font-semibold text-black/80">{j.label} possible</span>
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border text-xs ${
+                          on ? "border-primary bg-primary !text-white" : "border-black/20"
+                        }`}>{on ? "✓" : ""}</span>
+                        <span>
+                          <span className="block text-sm font-semibold text-black/80">{JOURS[g.jour - 1]} {horaireGroupe(g)}</span>
+                          <span className="mt-0.5 block text-xs leading-5 text-black/50">
+                            {[g.nom?.trim(), agesTexte(g.age_min, g.age_max)].filter(Boolean).join(" · ")}
+                            {conseilles.includes(g) && <strong className="font-semibold text-primary"> · conseillé</strong>}
+                          </span>
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-black/45">Choisis d&apos;abord un parcours.</p>
-              )}
-            </div>
+                    );
+                  })}
+                </div>
+                {groupesAffiches.length < choisi.groupes.length && (
+                  <button type="button" onClick={() => setVoirTout(true)} className="mt-3 text-sm font-semibold text-primary hover:underline">
+                    Voir les groupes des autres âges
+                  </button>
+                )}
+              </div>
+            )}
           </Bloc>
 
           {/* ── 4. CONTACT ── */}

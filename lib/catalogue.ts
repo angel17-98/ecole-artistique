@@ -112,3 +112,29 @@ export function libelleGroupeComplet(g: GroupeCatalogue, p?: Pick<ParcoursCatalo
 /** L'âge entre-t-il dans les bornes (bornes vides = pas de limite) ? */
 export const ageDansGroupe = (age: number | null, g: Pick<GroupeCatalogue, "age_min" | "age_max">) =>
   age === null || ((g.age_min === null || age >= g.age_min) && (g.age_max === null || age <= g.age_max));
+
+// ─── INSCRIPTIONS (30/12/2026, catalogue étape 3) ────────────────────────────
+
+/** Date du jour en Belgique, « AAAA-MM-JJ » (le serveur, lui, est à l'heure UTC) */
+export const jourBelge = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+
+/**
+ * État réel des inscriptions d'un parcours, dates comprises :
+ *   « Ouvertes » avec une date d'ouverture à venir → bientôt (ouvre tout seul le jour venu)
+ *   « Ouvertes » avec une date de clôture passée   → fermées
+ *   « Bientôt » et « Fermées » restent tels quels.
+ */
+export function etatInscriptions(
+  p: Pick<ParcoursCatalogue, "inscriptions" | "inscriptions_debut" | "inscriptions_fin" | "archive">,
+  jour: string = jourBelge(),
+): EtatInscriptions {
+  if (p.archive) return "fermees";
+  if (p.inscriptions !== "ouvertes") return p.inscriptions;
+  if (p.inscriptions_fin && jour > p.inscriptions_fin) return "fermees";
+  if (p.inscriptions_debut && jour < p.inscriptions_debut) return "bientot";
+  return "ouvertes";
+}
+
+/** Peut-on envoyer une demande avec dossier pour ce parcours, aujourd'hui ? */
+export const accepteCandidatures = (p: ParcoursCatalogue, jour?: string) =>
+  p.type === "annuel_candidature" && p.visible_site && etatInscriptions(p, jour) === "ouvertes";

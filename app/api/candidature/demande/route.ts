@@ -1,9 +1,11 @@
 // app/api/candidature/demande/route.ts
 // Inscription en deux temps — TEMPS 1 (18/11/2026) : la demande courte.
 //
-// Reçoit : l'élève (prénom, nom, date de naissance), le parcours, le groupe
-// d'âge, les jours possibles, l'option Pack Studio & Artistes (Comédie
-// musicale) et, si la personne n'est pas connectée, ses coordonnées.
+// Reçoit : l'élève (prénom, nom, date de naissance), le parcours, les groupes
+// possibles, les options payantes et, si la personne n'est pas connectée, ses
+// coordonnées.
+// 30/12/2026 (catalogue, étape 3) : parcours, groupes et options sont ceux de
+// Direction → Parcours & groupes, et tout est revérifié ici.
 //
 //   - Connecté·e      → la demande est ajoutée à son foyer.
 //   - Pas de compte   → on crée le compte (sans mot de passe), le foyer et
@@ -18,11 +20,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import {
-  JOURS_PARCOURS, TRANCHES, PARCOURS_LABELS,
-  ageAu, estParcoursAnnuel, estTranche,
-} from "@/lib/grille";
-import { STATUT_DOSSIER_INCOMPLET } from "@/lib/dossier";
+import { TRANCHES, ageAu, estTranche, trancheConseillee, type Tranche } from "@/lib/grille";
+import { JOURS_ID, accepteCandidatures, ageDansGroupe, libelleGroupeComplet, type GroupeCatalogue } from "@/lib/catalogue";
+import { chargerGroupes, parcoursParSlug } from "@/lib/catalogue-serveur";
+import { STATUT_DOSSIER_INCOMPLET, sectionsDuDossier } from "@/lib/dossier";
 import { envoyerLienConnexion, ouvrirSession } from "@/lib/lien-connexion";
 
 const STATUTS_TERMINES = ["refusee", "sans_reponse", "expiree", "annulee"];
@@ -89,6 +90,12 @@ async function creerCompte(opts: {
   }
 }
 
+/** Tranche d'un groupe : celle de sa fiche, sinon déduite de ses âges */
+function trancheDuGroupe(g: GroupeCatalogue): Tranche | null {
+  if (estTranche(g.tranche)) return g.tranche;
+  return TRANCHES.find((t) => t.min === g.age_min && t.max === g.age_max)?.id ?? null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
@@ -98,14 +105,17 @@ export async function POST(req: NextRequest) {
     if (texte(body.site_web)) return NextResponse.json({ ok: true, robot: true });
 
     // ── 1. Choix du parcours ─────────────────────────────────────────────────
-    const parcours = body.parcours;
-    if (!estParcoursAnnuel(parcours)) return erreur("Choisis un parcours");
-    const tranche = body.tranche;
-    if (!estTranche(tranche)) return erreur("Choisis un groupe d'âge");
-    const joursValides = JOURS_PARCOURS[parcours].map((j) => j.id);
-    const jours: string[] = Array.isArray(body.jours) ? body.jours.filter((j: unknown) => joursValides.includes(j as string)) : [];
-    if (jours.length === 0) return erreur("Coche au moins un jour possible");
-    const pack = parcours === "comedie-musicale" && body.pack === true;
+    const fiche = await parcoursParSlug(texte(body.parcours, 60));
+    if (!fiche) return erreur("Choisis un parcours");
+    if (!accepteCandidatures(fiche)) return erreur(`Les inscriptions au parcours ${fiche.nom} ne sont pas ouvertes pour l'instant`, 409);
+    const parcours = fiche.slug;
+
+    const groupesOuverts = (await chargerGroupes()).filter((g) => g.parcours_id === fiche.id && g.ouvert);
+    const groupes = groupesOuverts.filter((g) => Array.isArray(body.groupes) && body.groupes.includes(g.id));
+    // Un parcours peut ouvrir avant que ses groupes soient créés : on ne bloque pas.
+    if (groupesOuverts.length > 0 && groupes.length === 0) return erreur("Coche au moins un groupe possible");
+    const jours = [...new Set(groupes.map((g) => JOURS_ID[g.jour - 1]))];
+    const options = fiche.options.filter((o) => Array.isArray(body.options) && body.options.includes(o.cle)).map((o) => o.cle);
 
     const dateSaisie = texte(body.dateNaissance, 10);
     if (dateSaisie && !/^\d{4}-\d{2}-\d{2}$/.test(dateSaisie)) return erreur("Date de naissance invalide");
@@ -183,7 +193,7 @@ export async function POST(req: NextRequest) {
           next: `/candidature?parcours=${parcours}`,
           sujet: "Ton lien de connexion Crea'Star",
           titre: "Tu as déjà un compte",
-          texte: `Tu as demandé une inscription pour <strong>${esc(prenom)}</strong> au parcours <strong>${esc(PARCOURS_LABELS[parcours])}</strong>. Un compte existe déjà avec cette adresse : connecte-toi avec le bouton ci-dessous, puis termine la demande en une minute.`,
+          texte: `Tu as demandé une inscription pour <strong>${esc(prenom)}</strong> au parcours <strong>${esc(fiche.nom)}</strong>. Un compte existe déjà avec cette adresse : connecte-toi avec le bouton ci-dessous, puis termine la demande en une minute.`,
           bouton: "Me connecter et continuer",
         });
         return NextResponse.json({ ok: true, compteExistant: true });
@@ -197,6 +207,10 @@ export async function POST(req: NextRequest) {
 
     const age = ageAu(eleve.date_naissance!);
     if (age === null) return erreur("Date de naissance invalide");
+
+    // Tranche d'âge indicative : celle du groupe coché qui correspond à l'âge, sinon du premier
+    const reference = groupes.find((g) => ageDansGroupe(age, g)) ?? groupes[0];
+    const tranche = (reference && trancheDuGroupe(reference)) ?? trancheConseillee(age);
 
     // ── 3. Pas de doublon (même élève, même parcours, demande en cours) ──────
     const { data: doublon } = await supabaseAdmin
@@ -226,7 +240,10 @@ export async function POST(req: NextRequest) {
         parcours,
         tranche,
         jours_possibles: jours,
-        pack_studio_artistes: pack,
+        groupes_souhaites: groupes.map((g) => g.id),
+        options,
+        // Ancienne case, encore lue par le compte élève et la fiche candidature
+        pack_studio_artistes: parcours === "comedie-musicale" && options.length > 0,
         statut: STATUT_DOSSIER_INCOMPLET,
         type: "nouvelle",
         annee_id: await getAnneeActiveId(),
@@ -240,13 +257,15 @@ export async function POST(req: NextRequest) {
 
     // ── 5. Session + mail « complète le dossier » (non bloquants) ────────────
     const session = nouveauCompte ? await ouvrirSession(email) : true;
-    const trancheLabel = TRANCHES.find((t) => t.id === tranche)?.label ?? tranche;
+    const groupesTexte = groupes.map((g) => libelleGroupeComplet(g)).join(" ou ");
+    const demandes = sectionsDuDossier(fiche).map((s) => s.resume);
+    const resteAFaire = demandes.slice(0, -1).join(", ") + (demandes.length > 1 ? " et " : "") + demandes[demandes.length - 1];
     await envoyerLienConnexion({
       email,
       next: `/candidature/dossier/${candidature.id}`,
       sujet: `Inscription de ${eleve.prenom} : il reste le dossier à compléter`,
       titre: "Demande bien reçue !",
-      texte: `La demande d'inscription de <strong>${esc(eleve.prenom)}</strong> au parcours <strong>${esc(PARCOURS_LABELS[parcours])}</strong> (${esc(trancheLabel)}) est enregistrée. Il reste à compléter le dossier : motivation, niveau, une courte vidéo et quelques infos pratiques. Tu peux le faire en plusieurs fois, tout est enregistré au fur et à mesure.`,
+      texte: `La demande d'inscription de <strong>${esc(eleve.prenom)}</strong> au parcours <strong>${esc(fiche.nom)}</strong>${groupesTexte ? ` (${esc(groupesTexte)})` : ""} est enregistrée. Il reste à compléter le dossier : ${resteAFaire}. Tu peux le faire en plusieurs fois, tout est enregistré au fur et à mesure.`,
       bouton: "Compléter le dossier",
     });
 

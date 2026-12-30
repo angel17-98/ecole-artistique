@@ -4,19 +4,44 @@
 // Connecté·e, le formulaire propose les élèves du foyer.
 // Le dossier (motivation, niveau, vidéo, infos) se complète ensuite sur
 // /candidature/dossier/[id].
+// 30/12/2026 (catalogue, étape 3) : parcours, groupes et options viennent de
+// Direction → Parcours & groupes. Un parcours s'affiche s'il est « affiché sur le
+// site », et on peut s'y inscrire quand ses inscriptions sont ouvertes.
 
 import Link from "next/link";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import CandidatureClient from "./CandidatureClient";
+import { accepteCandidatures, etatInscriptions } from "@/lib/catalogue";
+import { chargerGroupes, chargerParcours } from "@/lib/catalogue-serveur";
+import CandidatureClient, { type ParcoursFormulaire } from "./CandidatureClient";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "S'inscrire — Crea'Star",
-  description: "Inscription aux parcours Full Artist et Comédie musicale.",
+  description: "Inscription aux parcours annuels de Crea'Star.",
 };
 
 // Statuts qui ne bloquent pas une nouvelle demande
 const STATUTS_TERMINES = ["refusee", "sans_reponse", "expiree", "annulee"];
+
+async function parcoursDuFormulaire(): Promise<ParcoursFormulaire[]> {
+  const [parcours, groupes] = await Promise.all([chargerParcours(), chargerGroupes()]);
+  return parcours
+    .filter((p) => p.visible_site && (p.type === "annuel_candidature" || p.type === "annuel_direct"))
+    .map((p) => ({
+      slug: p.slug, nom: p.nom, accroche: p.accroche, options: p.options,
+      age_min: p.age_min, age_max: p.age_max, age_sur_niveau: p.age_sur_niveau,
+      ouvert: accepteCandidatures(p),
+      // L'inscription directe (sans dossier) n'est pas encore construite : « bientôt »
+      bientot: !accepteCandidatures(p) && etatInscriptions(p) !== "fermees",
+      ouvertureLe: etatInscriptions(p) === "bientot" ? p.inscriptions_debut : null,
+      groupes: groupes
+        .filter((g) => g.parcours_id === p.id && g.ouvert)
+        .map((g) => ({ id: g.id, nom: g.nom, jour: g.jour, heure_debut: g.heure_debut, heure_fin: g.heure_fin, age_min: g.age_min, age_max: g.age_max })),
+    }))
+    .filter((p) => p.ouvert || p.bientot);
+}
 
 export default async function CandidaturePage({
   searchParams,
@@ -26,12 +51,14 @@ export default async function CandidaturePage({
   const params = await searchParams;
   const parcoursInitial = params?.parcours ?? null;
 
+  const parcours = await parcoursDuFormulaire();
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   // ── Pas connecté·e : formulaire complet avec coordonnées ───────────────────
   if (!user) {
-    return <CandidatureClient connecte={null} parcoursInitial={parcoursInitial} />;
+    return <CandidatureClient connecte={null} parcours={parcours} parcoursInitial={parcoursInitial} />;
   }
 
   // ── Connecté·e : on reprend le foyer et ses élèves ─────────────────────────
@@ -80,6 +107,7 @@ export default async function CandidaturePage({
         eleves,
         enCours: (enCours ?? []).map((c: any) => ({ id: c.id, eleve_id: c.eleve_id, parcours: c.parcours, statut: c.statut })),
       }}
+      parcours={parcours}
       parcoursInitial={parcoursInitial}
     />
   );

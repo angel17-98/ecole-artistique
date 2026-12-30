@@ -9,14 +9,17 @@
 //
 // Chaque section s'enregistre séparément : la famille peut s'arrêter et
 // revenir plus tard. Tout est revérifié ici (jamais confiance au navigateur).
+// 30/12/2026 (catalogue, étape 3) : disciplines, vidéo, groupes et options
+// viennent de la fiche du parcours.
 
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import {
-  JOURS_PARCOURS, TRANCHES, PARCOURS_LABELS, horaireDeTranche, estParcoursAnnuel, estTranche,
-} from "@/lib/grille";
+import { chargerGroupes, parcoursParSlug } from "@/lib/catalogue-serveur";
+import type { ParcoursCatalogue } from "@/lib/catalogue";
+import { groupesDemandes } from "@/lib/groupes";
+import { optionsChoisies } from "@/lib/tarifs";
 import {
   STATUT_DOSSIER_INCOMPLET, COLONNES_DOSSIER, MIN_POURQUOI, MIN_PROJET, MIN_ESPRIT,
   LIEN_VIDEO_VALIDE, disciplinesDuParcours, etatDossier, dossierComplet,
@@ -34,7 +37,7 @@ const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
-const COLONNES = `id, user_id, statut, prenom, nom, email, telephone, age, tranche, jours_possibles, pack_studio_artistes, ${COLONNES_DOSSIER}`;
+const COLONNES = `id, user_id, statut, prenom, nom, email, telephone, age, tranche, jours_possibles, groupes_souhaites, options, pack_studio_artistes, ${COLONNES_DOSSIER}`;
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -48,10 +51,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (c.statut !== STATUT_DOSSIER_INCOMPLET) return erreur("Ce dossier a déjà été envoyé à la direction", 409);
 
     const body = await req.json().catch(() => ({}));
+    const fiche = await parcoursParSlug(c.parcours);
 
     // ── Envoi final ──────────────────────────────────────────────────────────
     if (body.action === "envoyer") {
-      if (!dossierComplet(c as DonneesDossier)) return erreur("Le dossier n'est pas encore complet");
+      if (!dossierComplet(c as DonneesDossier, fiche)) return erreur("Le dossier n'est pas encore complet");
       const { error } = await supabaseAdmin
         .from("candidatures")
         .update({ statut: "en_attente", dossier_complete_at: new Date().toISOString() })
@@ -60,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         console.error("Envoi dossier error:", error);
         return erreur("Envoi impossible pour l'instant, réessaie dans un instant", 500);
       }
-      await envoyerMails(c as any, user.email ?? c.email);
+      await envoyerMails(c as any, user.email ?? c.email, fiche);
       return NextResponse.json({ ok: true, envoye: true });
     }
 
@@ -79,7 +83,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         break;
       }
       case "niveau": {
-        const demandees = disciplinesDuParcours(c.parcours).map((d) => d.id as string);
+        const demandees = disciplinesDuParcours(c.parcours, fiche).map((d) => d.id as string);
         for (const k of EVALS) {
           if (!demandees.includes(k)) { maj[k] = null; continue; }
           const v = Number(body[k]);
@@ -131,8 +135,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return NextResponse.json({
       ok: true,
-      etat: etatDossier(apres as DonneesDossier),
-      complet: dossierComplet(apres as DonneesDossier),
+      etat: etatDossier(apres as DonneesDossier, fiche),
+      complet: dossierComplet(apres as DonneesDossier, fiche),
     });
   } catch (err) {
     console.error("Dossier route error:", err);
@@ -142,17 +146,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 // ─── MAILS À L'ENVOI DU DOSSIER (non bloquants) ──────────────────────────────
 
-async function envoyerMails(c: any, emailFamille: string) {
+async function envoyerMails(c: any, emailFamille: string, fiche: ParcoursCatalogue | null) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
-  const parcoursLabel = PARCOURS_LABELS[c.parcours] ?? c.parcours;
-  const tranche = estTranche(c.tranche) ? c.tranche : null;
-  const trancheLabel = tranche ? TRANCHES.find((t) => t.id === tranche)?.label ?? tranche : "—";
-  const horaire = tranche ? horaireDeTranche(tranche) : "";
-  const jours: string[] = c.jours_possibles ?? [];
-  const parcours: string = c.parcours;
-  const joursLabel = estParcoursAnnuel(parcours)
-    ? JOURS_PARCOURS[parcours].filter((j) => jours.includes(j.id)).map((j) => j.label).join(" et ")
-    : jours.join(", ");
+  const parcoursLabel = fiche?.nom ?? c.parcours;
+  const groupes = groupesDemandes(c, fiche ? (await chargerGroupes(true)).filter((g) => g.parcours_id === fiche.id) : []);
+  const choisies = optionsChoisies(c, fiche);
+  const options = (fiche?.options ?? []).filter((o) => choisies.includes(o.cle)).map((o) => o.libelle);
 
   const piecesJointes: { filename: string; content: Buffer }[] = [];
   if (c.reduction_menage_demandee && c.justificatif_menage_path) {
@@ -184,8 +183,7 @@ async function envoyerMails(c: any, emailFamille: string) {
           <div style="background:#f9f8f5;padding:28px 32px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
             <p style="font-size:15px;line-height:1.7;margin:0 0 16px;">
               Le dossier de <strong>${esc(c.prenom)}</strong> pour le parcours
-              <strong style="color:rgb(22,92,71);">${esc(parcoursLabel)}</strong>
-              (${esc(trancheLabel)}, ${esc(joursLabel)}${horaire ? ` de ${horaire}` : ""}) est complet et bien arrivé.
+              <strong style="color:rgb(22,92,71);">${esc(parcoursLabel)}</strong>${groupes.length ? ` (${esc(groupes.join(" ou "))})` : ""} est complet et bien arrivé.
               On lit chaque dossier attentivement : tu reçois notre réponse <strong>dans la semaine</strong>.
             </p>
             <a href="${siteUrl}/plateforme/dashboard"
@@ -200,7 +198,7 @@ async function envoyerMails(c: any, emailFamille: string) {
       from: process.env.RESEND_FROM_EMAIL!,
       to: process.env.RESEND_TO_EMAIL!,
       replyTo: emailFamille,
-      subject: `[Candidature] ${c.prenom} ${c.nom} — ${parcoursLabel} · ${trancheLabel}`,
+      subject: `[Candidature] ${c.prenom} ${c.nom} — ${parcoursLabel}`,
       attachments: piecesJointes,
       html: `
         <div style="font-family:sans-serif;max-width:640px;margin:0 auto;color:#111;">
@@ -211,9 +209,8 @@ async function envoyerMails(c: any, emailFamille: string) {
           <div style="background:white;padding:24px 28px;border:1px solid rgba(0,0,0,0.06);border-radius:0 0 12px 12px;">
             <table style="width:100%;font-size:14px;border-collapse:collapse;margin-bottom:20px;">
               <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);width:170px;">Âge à la rentrée</td><td>${esc(c.age ?? "—")} ans</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Groupe choisi</td><td>${esc(trancheLabel)}${horaire ? ` (${horaire})` : ""}</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Jours possibles</td><td><strong>${esc(joursLabel || "—")}</strong></td></tr>
-              ${c.parcours === "comedie-musicale" ? `<tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Pack Studio &amp; Artistes</td><td>${c.pack_studio_artistes ? "<strong>Oui</strong>" : "Non"}</td></tr>` : ""}
+              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Groupes possibles</td><td><strong>${groupes.length ? groupes.map(esc).join("<br>") : "—"}</strong></td></tr>
+              ${fiche?.options.length ? `<tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Options</td><td>${options.length ? `<strong>${esc(options.join(", "))}</strong>` : "Aucune"}</td></tr>` : ""}
               <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Compte</td><td><a href="mailto:${esc(emailFamille)}">${esc(emailFamille)}</a></td></tr>
               <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Téléphone</td><td>${esc(c.telephone ?? "—")}</td></tr>
               <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Droit à l'image</td><td>${c.droit_image ? "Accepté" : "<strong>Refusé</strong>"}</td></tr>

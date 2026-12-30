@@ -4,7 +4,7 @@
 // L'accès est réservé à la direction par app/plateforme/direction/layout.tsx.
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { STATUTS_GROUPES, groupesProposes } from "@/lib/groupes";
+import { STATUTS_GROUPES, groupesDemandes, groupesProposes } from "@/lib/groupes";
 import { lireParametre } from "@/lib/parametres";
 import { chargerCatalogue } from "@/lib/catalogue-serveur";
 import GrilleGroupesClient, { type EleveGroupe } from "./GrilleGroupesClient";
@@ -16,7 +16,7 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
   const [{ data: lignes }, capacite, cat] = await Promise.all([
     supabaseAdmin
       .from("candidatures")
-      .select("id, prenom, nom, age, parcours, statut, tranche, jours_possibles, jour_attribue, tranche_attribuee, groupe_id, pack_studio_artistes, options, acompte_paye_at, created_at")
+      .select("id, prenom, nom, age, parcours, statut, tranche, jours_possibles, jour_attribue, tranche_attribuee, groupe_id, groupes_souhaites, pack_studio_artistes, options, acompte_paye_at, created_at")
       .in("statut", [...STATUTS_GROUPES])
       .order("created_at", { ascending: true }),
     lireParametre("places_par_groupe"), // capacité par défaut (Réglages)
@@ -34,7 +34,7 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
       parcours: c.parcours,
       statut: c.statut,
       groupe_id: c.groupe_id ?? null,
-      demande: [c.tranche ?? null, ...(c.jours_possibles ?? [])].filter(Boolean).join(" · "),
+      demande: groupesDemandes(c, duParcours).join(" ou "),
       proposes: c.groupe_id ? [] : groupesProposes(c, duParcours).map((g) => g.id),
       options: Array.isArray(c.options) ? c.options.length > 0 : !!c.pack_studio_artistes,
     };

@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarDays, Camera, HeartPulse, FileText, Percent, Trash2, Plus } from "lucide-react";
-import { TRANCHES, JOURS_PARCOURS, horaireDeTranche, estParcoursAnnuel, estTranche } from "@/lib/grille";
+import { TRANCHES, JOURS_PARCOURS, estParcoursAnnuel, estTranche } from "@/lib/grille";
 
 interface Remise {
   id: string;
@@ -106,7 +106,9 @@ export default function BlocInscription({ candidature }: { candidature: any }) {
   const parcours = candidature.parcours;
   const tranche = candidature.tranche;
   const jours: string[] = candidature.jours_possibles ?? [];
-  const nouveauFormulaire = estTranche(tranche);
+  // 30/12/2026 : un groupe du catalogue peut ne pas avoir de tranche ; la santé et
+  // le droit à l'image doivent rester visibles dans tous les cas.
+  const nouveauFormulaire = estTranche(tranche) || jours.length > 0 || typeof candidature.droit_image === "boolean";
 
   const joursLabel = estParcoursAnnuel(parcours)
     ? JOURS_PARCOURS[parcours].filter((j) => jours.includes(j.id)).map((j) => j.label)
@@ -124,8 +126,8 @@ export default function BlocInscription({ candidature }: { candidature: any }) {
       {nouveauFormulaire && (
         <Carte titre="Créneau & infos pratiques">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Ligne icone={<CalendarDays size={14} />} label="Groupe choisi">
-              {TRANCHES.find((t) => t.id === tranche)?.label} · {horaireDeTranche(tranche)}
+            <Ligne icone={<CalendarDays size={14} />} label="Groupe d'âge">
+              {TRANCHES.find((t) => t.id === tranche)?.label ?? "—"}
             </Ligne>
             <Ligne icone={<CalendarDays size={14} />} label="Jours possibles">
               <strong>{joursLabel.length ? joursLabel.join(" et ") : "—"}</strong>
