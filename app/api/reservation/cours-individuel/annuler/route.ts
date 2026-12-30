@@ -2,7 +2,7 @@
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { esc, essayerMail, p, siteUrl } from "@/lib/mails";
 
 const COURS_POUR_GRATUIT = 10;
 
@@ -11,21 +11,6 @@ const COURS_POUR_GRATUIT = 10;
 // Ne jamais montrer fin_blocage comme heure de fin du cours à la famille ou
 // au prof (bug repéré le 20/08/2026 dans l'email de confirmation).
 const DUREE_COURS_MIN = 45;
-
-const resend = new Resend(process.env.RESEND_API_KEY);
-
-// Même pattern défensif que /api/reservation/cours-individuel/route.ts :
-// un échec d'envoi d'email ne doit jamais faire échouer l'annulation, qui
-// est déjà écrite en base à ce stade.
-async function sendEmail(params: Parameters<typeof resend.emails.send>[0]) {
-  try {
-    const result = await resend.emails.send(params);
-    if (result.error) console.error("Resend error (annulation cours individuel):", result.error);
-    return result;
-  } catch (err) {
-    console.error("sendEmail exception (annulation cours individuel):", err);
-  }
-}
 
 async function sendNotification(
   userId: string, type: string, titre: string, contenu: string, lien?: string
@@ -197,21 +182,21 @@ export async function POST(req: Request) {
   const horaireLabel = `${formatHeureFr(creneau.debut)} – ${formatHeureFr(finCours)}`;
 
   if (profile?.email) {
-    await sendEmail({
-      from: "Crea'Star <reservations@creastar.be>",
-      to: profile.email,
-      subject: "Cours individuel annulé",
-      html: `
-        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-          <h2 style="color: rgb(22,92,71);">Cours annulé</h2>
-          <p>Ton cours de <strong>${creneau.discipline}</strong> avec ${profNom},
-             prévu le ${formatDateFr(creneau.debut)} à ${formatHeureFr(creneau.debut)},
-             a bien été annulé.</p>
-          <p style="color: rgba(0,0,0,0.5); font-size: 13px;">
-            Tu peux réserver un nouveau créneau à tout moment depuis ton espace élève.
-          </p>
-        </div>
-      `,
+    await essayerMail({
+      a: profile.email,
+      sujet: "Cours individuel annulé",
+      surtitre: "Cours individuel",
+      titre: "Ton cours est annulé",
+      apercu: `${creneau.discipline}, ${formatDateFr(creneau.debut)}.`,
+      corps: p("L'annulation est bien enregistrée pour ce cours :"),
+      infos: [
+        { libelle: "Discipline", valeur: esc(creneau.discipline) },
+        { libelle: "Avec", valeur: esc(profNom) },
+        { libelle: "Date", valeur: esc(formatDateFr(creneau.debut)) },
+        { libelle: "Horaire", valeur: esc(horaireLabel) },
+      ],
+      suite: p("Tu peux réserver un autre créneau quand tu veux depuis ton espace."),
+      bouton: { label: "Réserver un autre cours", href: `${siteUrl()}/plateforme/inscription` },
     });
   }
 
@@ -233,20 +218,20 @@ export async function POST(req: Request) {
     const { data: { user: profAuthUser } } = await supabaseAdmin.auth.admin.getUserById(creneau.prof.user_id);
 
     if (profAuthUser?.email) {
-      await sendEmail({
-        from: "Crea'Star <reservations@creastar.be>",
-        to: profAuthUser.email,
-        subject: "Un élève a annulé son cours individuel",
-        html: `
-          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-            <h2 style="color: rgb(22,92,71);">Cours annulé par l'élève</h2>
-            <p>Ton cours de <strong>${creneau.discipline}</strong> du
-               ${formatDateFr(creneau.debut)} à ${horaireLabel} a été annulé par la famille.</p>
-            <p style="color: rgba(0,0,0,0.5); font-size: 13px;">
-              Ce créneau redevient disponible dans ton planning — une autre famille peut le réserver.
-            </p>
-          </div>
-        `,
+      await essayerMail({
+        a: profAuthUser.email,
+        sujet: "Un élève a annulé son cours individuel",
+        surtitre: "Cours individuel",
+        titre: "Un cours a été annulé",
+        apercu: `${creneau.discipline}, ${formatDateFr(creneau.debut)}, ${horaireLabel}.`,
+        corps: p("La famille a annulé ce cours :"),
+        infos: [
+          { libelle: "Discipline", valeur: esc(creneau.discipline) },
+          { libelle: "Date", valeur: esc(formatDateFr(creneau.debut)) },
+          { libelle: "Horaire", valeur: esc(horaireLabel) },
+        ],
+        suite: p("Le créneau redevient libre dans ton planning : une autre famille peut le réserver."),
+        bouton: { label: "Voir mes créneaux", href: `${siteUrl()}/plateforme/prof/creneaux` },
       });
     }
 

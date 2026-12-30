@@ -8,9 +8,10 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, CheckCircle2, Copy, Eye, EyeOff, Pencil, Plus, Trash2, Users, XCircle } from "lucide-react";
 import {
-  agesTexte, ETATS_INSCRIPTIONS, euros, EVALUATIONS, horaireGroupe, JOURS, nomGroupe, TYPES_PARCOURS,
-  type GroupeCatalogue, type OptionParcours, type ParcoursCatalogue, type TypeParcours,
+  agesTexte, ETATS_INSCRIPTIONS, euros, horaireGroupe, JOURS, nomGroupe, TYPES_PARCOURS,
+  type GroupeCatalogue, type Critere, type OptionParcours, type ParcoursCatalogue, type TypeParcours,
 } from "@/lib/catalogue";
+import CriteresEvaluation from "./CriteresEvaluation";
 import { appeler, boutonPrincipal, boutonSecondaire, Carte, champ, etiquette, OR, VERT } from "../planning/EditeurSeance";
 import { Panneau, Pied } from "../planning/PlanningDirectionClient";
 
@@ -19,9 +20,10 @@ const BORDURE = { border: "1px solid rgba(0,0,0,0.06)" };
 const COULEURS = ["rgb(22,92,71)", "rgb(185,151,83)", "rgb(170,85,60)", "rgb(52,88,130)", "rgb(132,104,168)", "rgb(60,130,120)"];
 type Toast = { ok: boolean; msg: string } | null;
 
-export default function ParcoursClient({ parcours, groupes, capaciteDefaut, elevesParParcours, elevesParGroupe, selectionInitiale }: {
+export default function ParcoursClient({ parcours, groupes, criteres, capaciteDefaut, elevesParParcours, elevesParGroupe, selectionInitiale }: {
   parcours: ParcoursCatalogue[];
   groupes: GroupeCatalogue[];
+  criteres: Critere[];
   capaciteDefaut: number;
   elevesParParcours: Record<string, number>;
   elevesParGroupe: Record<string, number>;
@@ -119,7 +121,7 @@ export default function ParcoursClient({ parcours, groupes, capaciteDefaut, elev
       </div>
 
       {fiche && (
-        <FicheParcours valeur={fiche} fermer={() => setFiche(null)}
+        <FicheParcours valeur={fiche} criteres={criteres} fermer={() => { setFiche(null); router.refresh(); }}
           enregistrer={(v) => agir({ action: "parcours_enregistrer", parcours: v }, v.id ? "Fiche enregistrée" : "Parcours créé", () => setFiche(null))} />
       )}
       {groupe && p && (
@@ -140,7 +142,7 @@ function Detail({ p, groupes, archives, autres, capaciteDefaut, elevesParGroupe,
 }) {
   const [copierDe, setCopierDe] = useState(autres[0]?.id ?? "");
   const etat = ETATS_INSCRIPTIONS[p.inscriptions];
-  const evals = EVALUATIONS.filter((e) => p.evaluations.includes(e.cle)).map((e) => e.label);
+  const evals = p.criteres.map((c) => c.label);
   const parJour = useMemo(() => JOURS.map((j, i) => ({ j, liste: groupes.filter((g) => g.jour === i + 1) })).filter((x) => x.liste.length), [groupes]);
   const places = groupes.reduce((s, g) => s + (g.capacite ?? capaciteDefaut), 0);
   const inscrits = groupes.reduce((s, g) => s + (elevesParGroupe[g.id] ?? 0), 0);
@@ -291,8 +293,8 @@ function Interrupteur({ titre, aide, valeur, onChange }: { titre: string; aide?:
 
 const nombreOuVide = (v: string) => (v === "" ? null : Number(v));
 
-function FicheParcours({ valeur, fermer, enregistrer }: {
-  valeur: Partial<ParcoursCatalogue>; fermer: () => void; enregistrer: (v: Partial<ParcoursCatalogue>) => void;
+function FicheParcours({ valeur, criteres, fermer, enregistrer }: {
+  valeur: Partial<ParcoursCatalogue>; criteres: Critere[]; fermer: () => void; enregistrer: (v: Partial<ParcoursCatalogue>) => void;
 }) {
   const [v, setV] = useState<Partial<ParcoursCatalogue>>({ ...valeur });
   const maj = (p: Partial<ParcoursCatalogue>) => setV({ ...v, ...p });
@@ -386,18 +388,7 @@ function FicheParcours({ valeur, fermer, enregistrer }: {
             <Interrupteur titre="Plus jeune accepté sur niveau" valeur={!!v.age_sur_niveau} onChange={(b) => maj({ age_sur_niveau: b })} />
             <div>
               <label className={etiquette}>Auto-évaluation demandée dans le dossier</label>
-              <div className="flex flex-wrap gap-1.5">
-                {EVALUATIONS.map((e) => {
-                  const on = (v.evaluations ?? []).includes(e.cle);
-                  return (
-                    <button key={e.cle} type="button" className="whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition"
-                      style={on ? { background: VERT, borderColor: VERT, color: "white" } : { borderColor: "rgba(0,0,0,0.1)", color: "rgba(0,0,0,0.6)" }}
-                      onClick={() => maj({ evaluations: on ? (v.evaluations ?? []).filter((x) => x !== e.cle) : [...(v.evaluations ?? []), e.cle] })}>
-                      {e.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <CriteresEvaluation criteres={criteres} choisis={v.evaluations ?? []} onChange={(evaluations) => maj({ evaluations })} />
             </div>
             <Interrupteur titre="Vidéo demandée" valeur={!!v.video_requise} onChange={(b) => maj({ video_requise: b })} />
             {v.video_requise && (

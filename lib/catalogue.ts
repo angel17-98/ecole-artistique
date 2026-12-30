@@ -23,6 +23,8 @@ export interface ParcoursCatalogue {
   age_max: number | null;
   age_sur_niveau: boolean;
   evaluations: string[];
+  /** Les critères de « evaluations », avec leur nom et leurs niveaux */
+  criteres: Critere[];
   video_requise: boolean;
   video_consigne: string | null;
   visible_site: boolean;
@@ -63,15 +65,30 @@ export const ETATS_INSCRIPTIONS: Record<EtatInscriptions, { label: string; coule
   ouvertes: { label: "Ouvertes", couleur: "rgb(22,92,71)",   fond: "rgb(239,244,239)" },
 };
 
-/** Les auto-évaluations possibles du dossier (colonnes eval_* de candidatures) */
-export const EVALUATIONS: { cle: string; label: string }[] = [
-  { cle: "eval_chant", label: "Chant" },
-  { cle: "eval_danse", label: "Danse" },
-  { cle: "eval_theatre", label: "Théâtre & impro" },
-  { cle: "eval_ecriture", label: "Écriture & composition" },
-  { cle: "eval_scenique", label: "Expression scénique" },
-  { cle: "eval_studio", label: "Studio d'enregistrement" },
+/**
+ * Un critère d'auto-évaluation du dossier (30/12/2026) : un nom et 5 niveaux, du
+ * débutant à l'expérimenté. Les critères vivent dans catalogue_evaluations et se
+ * gèrent dans la fiche d'un parcours ; ils sont communs à tous les parcours.
+ */
+export interface Critere {
+  cle: string;
+  label: string;
+  niveaux: string[];
+  archive?: boolean;
+}
+
+/** Les six critères de départ (colonnes eval_* de candidatures) */
+export const CRITERES_BASE: Critere[] = [
+  { cle: "eval_chant",    label: "Chant",                   niveaux: ["Dans ma douche", "J'apprends seul·e", "Cours depuis peu", "Scène associative", "Concerts & projets"] },
+  { cle: "eval_danse",    label: "Danse",                   niveaux: ["Jamais pratiqué", "J'explore", "Cours réguliers", "Spectacles", "Formations pro"] },
+  { cle: "eval_theatre",  label: "Théâtre & Impro",         niveaux: ["Jamais monté", "Timide sur scène", "Impro & ateliers", "Pièces & rôles", "Formations & planches"] },
+  { cle: "eval_ecriture", label: "Écriture & Composition",  niveaux: ["Je n'écris pas", "Quelques textes", "Compositions perso", "Projets aboutis", "Publications & scènes"] },
+  { cle: "eval_scenique", label: "Expression scénique",     niveaux: ["Inconnu pour moi", "Je découvre", "Je travaille ça", "À l'aise sur scène", "Présence affirmée"] },
+  { cle: "eval_studio",   label: "Studio d'enregistrement", niveaux: ["Jamais enregistré", "Enregistrements maison", "Sessions studio", "Productions perso", "Projets professionnels"] },
 ];
+
+/** Proposés pour un nouveau critère, à adapter */
+export const NIVEAUX_PAR_DEFAUT = ["Jamais pratiqué", "Je découvre", "Je pratique un peu", "Pratique régulière", "Très à l'aise"];
 
 export const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 

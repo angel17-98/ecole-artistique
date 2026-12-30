@@ -8,11 +8,10 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { EvalKey } from "@/lib/grille";
 import {
   MIN_POURQUOI, MIN_PROJET, MIN_ESPRIT, VIDEO_MAX, VIDEO_TYPES, JUSTIF_MAX, JUSTIF_TYPES,
   LIEN_VIDEO_VALIDE, STATUT_DOSSIER_INCOMPLET,
-  disciplinesDuParcours, etatDossier, nbSectionsCompletes, sectionsDuDossier,
+  criteresDuDossier, valeurEval, etatDossier, nbSectionsCompletes, sectionsDuDossier,
   type DonneesDossier, type ReglesDossier, type SectionDossier,
 } from "@/lib/dossier";
 
@@ -98,11 +97,10 @@ export default function DossierCandidatureClient({ candidature }: Props) {
   const [pourquoi, setPourquoi] = useState(dossier.pourquoi ?? "");
   const [projet, setProjet] = useState(dossier.projet ?? "");
   const [esprit, setEsprit] = useState(dossier.esprit_creastar ?? "");
-  const disciplines = disciplinesDuParcours(dossier.parcours, regles);
-  const [evals, setEvals] = useState<Record<EvalKey, number>>({
-    eval_chant: dossier.eval_chant ?? 0, eval_danse: dossier.eval_danse ?? 0, eval_theatre: dossier.eval_theatre ?? 0,
-    eval_ecriture: dossier.eval_ecriture ?? 0, eval_scenique: dossier.eval_scenique ?? 0, eval_studio: dossier.eval_studio ?? 0,
-  });
+  const criteres = criteresDuDossier(dossier.parcours, regles);
+  const [evals, setEvals] = useState<Record<string, number>>(
+    () => Object.fromEntries(criteres.map((c) => [c.cle, valeurEval(dossier, c.cle) ?? 0])),
+  );
   const [videoMode, setVideoMode] = useState<"upload" | "link">(dossier.video_link ? "link" : "upload");
   const [video, setVideo] = useState<File | null>(null);
   const [videoLink, setVideoLink] = useState(dossier.video_link ?? "");
@@ -161,8 +159,8 @@ export default function DossierCandidatureClient({ candidature }: Props) {
   const sauverMotivation = () => sauver("motivation", async () => ({ pourquoi, projet, esprit_creastar: esprit }));
 
   const sauverNiveau = () => sauver("niveau", async () => {
-    if (!disciplines.every((d) => evals[d.id] > 0)) throw new Error("Choisis un niveau pour chaque discipline");
-    return Object.fromEntries(disciplines.map((d) => [d.id, evals[d.id]]));
+    if (!criteres.every((c) => evals[c.cle] > 0)) throw new Error("Choisis un niveau pour chaque discipline");
+    return { evals };
   });
 
   const sauverVideo = () => sauver("video", async () => {
@@ -350,15 +348,15 @@ export default function DossierCandidatureClient({ candidature }: Props) {
                         <p className="text-sm leading-6 text-black/50">
                           Aucune bonne ou mauvaise réponse : ça nous aide à composer des groupes équilibrés.
                         </p>
-                        {disciplines.map((d) => (
-                          <div key={d.id}>
-                            <p className="mb-2 text-sm font-semibold text-black/80">{d.name}</p>
+                        {criteres.map((d) => (
+                          <div key={d.cle}>
+                            <p className="mb-2 text-sm font-semibold text-black/80">{d.label}</p>
                             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
-                              {d.levels.map((lvl, i) => (
-                                <button key={lvl} type="button" onClick={() => setEvals((x) => ({ ...x, [d.id]: i + 1 }))}
-                                  aria-pressed={evals[d.id] === i + 1}
+                              {d.niveaux.map((lvl, i) => (
+                                <button key={lvl} type="button" onClick={() => setEvals((x) => ({ ...x, [d.cle]: i + 1 }))}
+                                  aria-pressed={evals[d.cle] === i + 1}
                                   className={`rounded-[12px] border px-2.5 py-2 text-xs leading-4 transition ${
-                                    evals[d.id] === i + 1 ? "border-primary bg-primary/8 font-semibold text-primary" : "border-black/10 bg-white text-black/60 hover:border-black/20"
+                                    evals[d.cle] === i + 1 ? "border-primary bg-primary/8 font-semibold text-primary" : "border-black/10 bg-white text-black/60 hover:border-black/20"
                                   }`}>
                                   {lvl}
                                 </button>

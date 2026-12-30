@@ -22,6 +22,8 @@ export async function proxy(req: NextRequest) {
     pathname === "/sitemap.xml" ||
     pathname.startsWith("/unlock") ||
     pathname.startsWith("/api/unlock")||
+    // 30/12/2026 : le logo des mails, chargé par Gmail, Outlook… sans le mot de passe du site
+    pathname.startsWith("/mail/") ||
     pathname.startsWith("/api/webhooks");
 
   if (isStaticPath) {

@@ -2,6 +2,9 @@
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { redirect } from "next/navigation";
+import { chargerCatalogue } from "@/lib/catalogue-serveur";
+import { groupesDemandes } from "@/lib/groupes";
+import { libelleGroupeComplet } from "@/lib/catalogue";
 import CandidaturesListClient from "./CandidaturesListClient";
 
 export default async function CandidaturesPage() {
@@ -28,9 +31,27 @@ export default async function CandidaturesPage() {
     .select("*")
     .order("created_at", { ascending: true });
 
+  // Nom du parcours, et groupe attribué (ou, à défaut, groupes demandés)
+  const cat = await chargerCatalogue();
+  const lignes = (candidatures ?? []).map((c: any) => {
+    const g = c.groupe_id ? cat.groupeParId[c.groupe_id] : null;
+    const p = cat.parSlug[c.parcours];
+    return {
+      ...c,
+      parcoursNom: p?.nom ?? c.parcours,
+      groupeTexte: g ? libelleGroupeComplet(g) : groupesDemandes(c, p ? cat.groupes.filter((x) => x.parcours_id === p.id) : []).join(" ou "),
+    };
+  });
+  const presents = new Set(lignes.map((c) => c.parcours));
+  const parcours = [
+    ...cat.parcours.filter((p) => !p.archive || presents.has(p.slug)).map((p) => ({ slug: p.slug, nom: p.nom })),
+    ...[...presents].filter((s) => !cat.parSlug[s]).map((s) => ({ slug: s, nom: s })),
+  ];
+
   return (
     <CandidaturesListClient
-      candidatures={candidatures ?? []}
+      candidatures={lignes}
+      parcours={parcours}
       annees={annees ?? []}
       anneeActiveId={anneeActive?.id ?? ""}
     />

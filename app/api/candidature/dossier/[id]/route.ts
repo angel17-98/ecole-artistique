@@ -2,7 +2,7 @@
 // Inscription en deux temps — TEMPS 2 (18/11/2026) : compléter le dossier.
 //
 //   POST { section: "motivation", pourquoi, projet, esprit_creastar }
-//   POST { section: "niveau", eval_chant, eval_danse, … }
+//   POST { section: "niveau", evals: { cle du critère: 1 à 5 } }
 //   POST { section: "video", video_url | video_link }
 //   POST { section: "infos", droit_image, infos_sante, reduction_menage, justificatif_path, telephone }
 //   POST { action: "envoyer" }   → dossier complet : envoyé à la direction
@@ -13,28 +13,22 @@
 // viennent de la fiche du parcours.
 
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { chargerGroupes, parcoursParSlug } from "@/lib/catalogue-serveur";
 import type { ParcoursCatalogue } from "@/lib/catalogue";
 import { groupesDemandes } from "@/lib/groupes";
 import { optionsChoisies } from "@/lib/tarifs";
+import { citation, envoyerMail, esc, mailDirection, p, siteUrl } from "@/lib/mails";
 import {
   STATUT_DOSSIER_INCOMPLET, COLONNES_DOSSIER, MIN_POURQUOI, MIN_PROJET, MIN_ESPRIT,
-  LIEN_VIDEO_VALIDE, disciplinesDuParcours, etatDossier, dossierComplet,
+  LIEN_VIDEO_VALIDE, criteresDuDossier, etatDossier, dossierComplet,
   type DonneesDossier,
 } from "@/lib/dossier";
 
-// Créé à la première utilisation (et pas au chargement du fichier) : sinon le
-// build Vercel échoue si la variable d'environnement n'est pas lisible à ce moment-là.
-let _resend: Resend | null = null;
-const resend = () => (_resend ??= new Resend(process.env.RESEND_API_KEY));
 const EVALS = ["eval_chant", "eval_danse", "eval_theatre", "eval_ecriture", "eval_scenique", "eval_studio"] as const;
 
 const texte = (v: unknown, max = 4000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
 const COLONNES = `id, user_id, statut, prenom, nom, email, telephone, age, tranche, jours_possibles, groupes_souhaites, options, pack_studio_artistes, ${COLONNES_DOSSIER}`;
@@ -83,13 +77,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         break;
       }
       case "niveau": {
-        const demandees = disciplinesDuParcours(c.parcours, fiche).map((d) => d.id as string);
-        for (const k of EVALS) {
-          if (!demandees.includes(k)) { maj[k] = null; continue; }
-          const v = Number(body[k]);
+        const reponses = (body.evals ?? {}) as Record<string, unknown>;
+        const evals: Record<string, number> = {};
+        for (const critere of criteresDuDossier(c.parcours, fiche)) {
+          const v = Number(reponses[critere.cle]);
           if (!Number.isInteger(v) || v < 1 || v > 5) return erreur("Choisis un niveau pour chaque discipline");
-          maj[k] = v;
+          evals[critere.cle] = v;
         }
+        maj.evals = evals;
+        // Anciennes colonnes, encore lues par le dossier de l'élève
+        for (const k of EVALS) maj[k] = evals[k] ?? null;
         break;
       }
       case "video": {
@@ -147,7 +144,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 // ─── MAILS À L'ENVOI DU DOSSIER (non bloquants) ──────────────────────────────
 
 async function envoyerMails(c: any, emailFamille: string, fiche: ParcoursCatalogue | null) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
   const parcoursLabel = fiche?.nom ?? c.parcours;
   const groupes = groupesDemandes(c, fiche ? (await chargerGroupes(true)).filter((g) => g.parcours_id === fiche.id) : []);
   const choisies = optionsChoisies(c, fiche);
@@ -170,62 +166,42 @@ async function envoyerMails(c: any, emailFamille: string, fiche: ParcoursCatalog
   }
 
   const mails = [
-    resend().emails.send({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to: emailFamille,
-      subject: `Dossier reçu — ${c.prenom} · ${parcoursLabel}`,
-      html: `
-        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#111;">
-          <div style="background:rgb(22,92,71);padding:28px 32px;border-radius:16px 16px 0 0;">
-            <p style="color:rgba(255,255,255,0.6);font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Crea'Star · Dossier reçu</p>
-            <h1 style="color:white;font-size:22px;margin:0;font-weight:600;">Merci !</h1>
-          </div>
-          <div style="background:#f9f8f5;padding:28px 32px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
-            <p style="font-size:15px;line-height:1.7;margin:0 0 16px;">
-              Le dossier de <strong>${esc(c.prenom)}</strong> pour le parcours
-              <strong style="color:rgb(22,92,71);">${esc(parcoursLabel)}</strong>${groupes.length ? ` (${esc(groupes.join(" ou "))})` : ""} est complet et bien arrivé.
-              On lit chaque dossier attentivement : tu reçois notre réponse <strong>dans la semaine</strong>.
-            </p>
-            <a href="${siteUrl}/plateforme/dashboard"
-              style="display:inline-block;background:rgb(22,92,71);color:white;padding:10px 22px;border-radius:100px;text-decoration:none;font-size:13px;font-weight:600;">
-              Suivre ma candidature →
-            </a>
-            <p style="font-size:13px;color:rgba(0,0,0,0.45);margin:24px 0 0;">L'équipe Crea'Star</p>
-          </div>
-        </div>`,
+    envoyerMail({
+      a: emailFamille,
+      sujet: `Dossier reçu — ${c.prenom} · ${parcoursLabel}`,
+      surtitre: parcoursLabel,
+      titre: "Dossier bien reçu !",
+      apercu: "On le lit avec attention, réponse dans la semaine.",
+      corps: p(`Merci ! Le dossier de <strong>${esc(c.prenom)}</strong> est complet et bien arrivé. On lit chaque dossier avec attention : tu reçois notre réponse <strong>dans la semaine</strong>.`),
+      infos: [
+        ...groupes.map((g, i) => ({ libelle: groupes.length > 1 ? `Groupe possible ${i + 1}` : "Groupe demandé", valeur: esc(g) })),
+        ...options.map((o) => ({ libelle: "Option", valeur: esc(o) })),
+      ],
+      bouton: { label: "Suivre ma candidature", href: `${siteUrl()}/plateforme/dashboard` },
     }),
-    resend().emails.send({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to: process.env.RESEND_TO_EMAIL!,
-      replyTo: emailFamille,
-      subject: `[Candidature] ${c.prenom} ${c.nom} — ${parcoursLabel}`,
-      attachments: piecesJointes,
-      html: `
-        <div style="font-family:sans-serif;max-width:640px;margin:0 auto;color:#111;">
-          <div style="background:rgb(12,50,38);padding:20px 28px;border-radius:12px 12px 0 0;">
-            <p style="color:rgba(255,255,255,0.6);font-size:11px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 6px;">Nouveau dossier complet</p>
-            <h1 style="color:white;font-size:20px;margin:0;">${esc(c.prenom)} ${esc(c.nom)} — ${esc(parcoursLabel)}</h1>
-          </div>
-          <div style="background:white;padding:24px 28px;border:1px solid rgba(0,0,0,0.06);border-radius:0 0 12px 12px;">
-            <table style="width:100%;font-size:14px;border-collapse:collapse;margin-bottom:20px;">
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);width:170px;">Âge à la rentrée</td><td>${esc(c.age ?? "—")} ans</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Groupes possibles</td><td><strong>${groupes.length ? groupes.map(esc).join("<br>") : "—"}</strong></td></tr>
-              ${fiche?.options.length ? `<tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Options</td><td>${options.length ? `<strong>${esc(options.join(", "))}</strong>` : "Aucune"}</td></tr>` : ""}
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Compte</td><td><a href="mailto:${esc(emailFamille)}">${esc(emailFamille)}</a></td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Téléphone</td><td>${esc(c.telephone ?? "—")}</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Droit à l'image</td><td>${c.droit_image ? "Accepté" : "<strong>Refusé</strong>"}</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Réduction ménage</td><td>${c.reduction_menage_demandee ? "<strong>Demandée</strong> · justificatif en pièce jointe, à valider dans la fiche candidature" : "Non"}</td></tr>
-              <tr><td style="padding:6px 0;color:rgba(0,0,0,0.5);">Santé</td><td>${esc(c.infos_sante || "—")}</td></tr>
-            </table>
-            <p style="font-size:12px;color:rgba(0,0,0,0.4);margin:0 0 4px;">Pourquoi ce parcours</p>
-            <p style="font-size:14px;line-height:1.6;margin:0 0 16px;white-space:pre-wrap;">${esc(c.pourquoi)}</p>
-            ${c.video_link ? `<p style="font-size:14px;margin:0 0 16px;">Vidéo : <a href="${esc(c.video_link)}">${esc(c.video_link)}</a></p>` : ""}
-            <a href="${siteUrl}/plateforme/direction/candidatures/${c.id}"
-              style="display:inline-block;background:rgb(22,92,71);color:white;text-decoration:none;padding:10px 20px;border-radius:100px;font-size:13px;font-weight:600;">
-              Voir la candidature →
-            </a>
-          </div>
-        </div>`,
+    envoyerMail({
+      a: mailDirection(),
+      repondreA: emailFamille,
+      sujet: `[Candidature] ${c.prenom} ${c.nom} — ${parcoursLabel}`,
+      pieces: piecesJointes,
+      interne: true,
+      surtitre: `Nouveau dossier complet · ${parcoursLabel}`,
+      titre: `${c.prenom} ${c.nom}`,
+      corps: citation("Pourquoi ce parcours", c.pourquoi),
+      infos: [
+        { libelle: "Âge à la rentrée", valeur: `${esc(c.age ?? "—")} ans` },
+        { libelle: "Groupes possibles", valeur: groupes.length ? groupes.map(esc).join("<br>") : "—" },
+        ...(fiche?.options.length ? [{ libelle: "Options", valeur: options.length ? esc(options.join(", ")) : "Aucune" }] : []),
+        { libelle: "Mail", valeur: esc(emailFamille) },
+        { libelle: "Téléphone", valeur: esc(c.telephone ?? "—") },
+        { libelle: "Droit à l'image", valeur: c.droit_image ? "Accepté" : "<strong>Refusé</strong>" },
+        { libelle: "Santé", valeur: esc(c.infos_sante || "—") },
+        ...(c.video_link ? [{ libelle: "Vidéo", valeur: `<a href="${esc(c.video_link)}" style="color:#165c47;">Ouvrir le lien</a>` }] : []),
+      ],
+      encadre: c.reduction_menage_demandee
+        ? "<strong>Réduction ménage demandée.</strong> Le justificatif est en pièce jointe, à valider dans la fiche candidature."
+        : undefined,
+      bouton: { label: "Voir la candidature", href: `${siteUrl()}/plateforme/direction/candidatures/${c.id}` },
     }),
   ];
 

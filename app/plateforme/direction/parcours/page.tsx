@@ -3,7 +3,7 @@
 // Une fiche par parcours (prix, inscription, dossier, site) et ses groupes.
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { chargerGroupes, chargerParcours } from "@/lib/catalogue-serveur";
+import { chargerCriteres, chargerGroupes, chargerParcours } from "@/lib/catalogue-serveur";
 import { STATUTS_GROUPES } from "@/lib/groupes";
 import { lireParametre } from "@/lib/parametres";
 import ParcoursClient from "./ParcoursClient";
@@ -12,9 +12,10 @@ export const dynamic = "force-dynamic";
 
 export default async function ParcoursPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const sp = await searchParams;
-  const [parcours, groupes, capaciteDefaut, { data: cands }] = await Promise.all([
+  const [parcours, groupes, criteres, capaciteDefaut, { data: cands }] = await Promise.all([
     chargerParcours(true),
     chargerGroupes(true),
+    chargerCriteres(),
     lireParametre("places_par_groupe"),
     supabaseAdmin.from("candidatures")
       .select("id, parcours, statut, groupe_id")
@@ -34,6 +35,7 @@ export default async function ParcoursPage({ searchParams }: { searchParams: Pro
     <ParcoursClient
       parcours={parcours}
       groupes={groupes}
+      criteres={criteres}
       capaciteDefaut={capaciteDefaut}
       elevesParParcours={elevesParParcours}
       elevesParGroupe={elevesParGroupe}

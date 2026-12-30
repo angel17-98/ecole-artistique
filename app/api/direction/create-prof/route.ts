@@ -1,4 +1,5 @@
 // app/api/direction/create-prof/route.ts
+import { esc, essayerMail, p } from "@/lib/mails";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { NextResponse } from "next/server";
@@ -153,65 +154,19 @@ export async function POST(req: Request) {
 
   const actionLink = linkData.properties.action_link;
 
-  const emailRes = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to: email,
-      subject: "Bienvenue chez Crea'Star — Crée ton mot de passe",
-      html: `
-        <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; color: #111;">
-          <div style="background: rgb(12,50,38); padding: 24px 28px; border-radius: 12px 12px 0 0;">
-            <p style="color: rgba(255,255,255,0.5); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin: 0 0 6px;">
-              Crea'Star · Plateforme
-            </p>
-            <h1 style="color: white; font-size: 20px; margin: 0; font-weight: 600;">
-              Bienvenue, ${prenom} 👋
-            </h1>
-          </div>
-          <div style="background: white; padding: 24px 28px; border: 1px solid rgba(0,0,0,0.07); border-radius: 0 0 12px 12px;">
-            <p style="font-size: 14px; line-height: 1.7; color: rgba(0,0,0,0.65);">
-              Ton compte professeur Crea'Star vient d'être créé par la direction.
-              Clique sur le bouton ci-dessous pour définir ton mot de passe et accéder à ton espace.
-            </p>
-            <div style="text-align: center; margin: 28px 0;">
-              <a href="${actionLink}"
-                style="background: rgb(22,92,71); color: white; padding: 14px 32px;
-                       border-radius: 100px; text-decoration: none; font-size: 14px;
-                       font-weight: 600; display: inline-block;">
-                Accéder à mon espace →
-              </a>
-            </div>
-            <p style="font-size: 12px; color: rgba(0,0,0,0.35); line-height: 1.6;">
-              Ce lien est valable 24 heures. Contacte la direction si tu as besoin d'un nouveau lien.
-            </p>
-            <hr style="border: none; border-top: 1px solid rgba(0,0,0,0.07); margin: 20px 0;" />
-            <table style="font-size: 13px; color: rgba(0,0,0,0.5); width: 100%;">
-              <tr>
-                <td style="padding: 4px 0; width: 120px;">Rôle</td>
-                <td style="padding: 4px 0; font-weight: 500; color: #111;">
-                  ${typeContrat === "independant" ? "Professeur indépendant" : "Professeur salarié"}
-                </td>
-              </tr>
-              <tr>
-                <td style="padding: 4px 0;">Disciplines</td>
-                <td style="padding: 4px 0; font-weight: 500; color: #111;">${disciplines.join(", ")}</td>
-              </tr>
-            </table>
-          </div>
-        </div>
-      `,
-    }),
+  const emailEnvoye = await essayerMail({
+    a: email,
+    sujet: "Bienvenue chez Crea'Star — crée ton mot de passe",
+    titre: `Bienvenue, ${prenom} !`,
+    apercu: "Ton compte professeur est prêt.",
+    corps: p("Ton compte professeur Crea'Star vient d'être créé. Choisis ton mot de passe pour accéder à ton espace."),
+    infos: [
+      { libelle: "Statut", valeur: typeContrat === "independant" ? "Professeur·e indépendant·e" : "Professeur·e salarié·e" },
+      { libelle: "Disciplines", valeur: esc(disciplines.join(", ")) },
+    ],
+    bouton: { label: "Choisir mon mot de passe", href: actionLink },
+    note: "Ce lien est valable 24 heures. S'il a expiré, demande-nous-en un nouveau.",
   });
 
-  if (!emailRes.ok) {
-    console.error("Erreur envoi email:", await emailRes.text());
-    return NextResponse.json({ success: true, emailEnvoye: false });
-  }
-
-  return NextResponse.json({ success: true, emailEnvoye: true });
+  return NextResponse.json({ success: true, emailEnvoye });
 }

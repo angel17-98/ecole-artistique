@@ -10,19 +10,15 @@
 //        et reçoit un mail (jour, horaire, suite). Les autres ne sont pas touchés.
 
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { COLONNES_GROUPE, versGroupe } from "@/lib/catalogue-serveur";
 import { agesTexte, horaireGroupe, JOURS, JOURS_ID, libelleGroupeComplet, type GroupeCatalogue } from "@/lib/catalogue";
 import { recapCandidature } from "@/lib/acompte";
 import { euros } from "@/lib/tarifs";
+import { envoyerMail, esc, p, siteUrl, type LigneInfo } from "@/lib/mails";
 
-let _resend: Resend | null = null;
-const resend = () => (_resend ??= new Resend(process.env.RESEND_API_KEY));
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 async function checkDirection() {
   const supabase = await createClient();
@@ -52,25 +48,12 @@ async function emailDe(c: { email?: string | null; user_id?: string | null }) {
   return (await supabaseAdmin.auth.admin.getUserById(c.user_id)).data?.user?.email ?? null;
 }
 
-function gabarit(titre: string, corps: string, bouton: string) {
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
-  return `
-    <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#111;">
-      <div style="background:rgb(22,92,71);padding:26px 30px;border-radius:16px 16px 0 0;">
-        <p style="color:rgba(255,255,255,0.6);font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Crea'Star</p>
-        <h1 style="color:white;font-size:21px;margin:0;font-weight:600;">${titre}</h1>
-      </div>
-      <div style="background:#f9f8f5;padding:26px 30px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
-        ${corps}
-        <a href="${site}/plateforme/dashboard" style="display:inline-block;background:rgb(22,92,71);color:white;padding:11px 22px;border-radius:100px;text-decoration:none;font-size:13px;font-weight:600;">${bouton}</a>
-        <p style="font-size:13px;color:rgba(0,0,0,0.45);margin:24px 0 0;">L'équipe Crea'Star</p>
-      </div>
-    </div>`;
-}
-
-/** « le mardi de 17h à 19h (groupe 12 à 15 ans) » */
-const quandTexte = (g: GroupeCatalogue) =>
-  `le <strong>${JOURS[g.jour - 1].toLowerCase()}</strong> de <strong>${esc(horaireGroupe(g).replace(" – ", " à "))}</strong> (groupe ${esc(g.nom?.trim() || agesTexte(g.age_min, g.age_max))})`;
+/** Le groupe, pour le tableau des mails */
+const infosGroupe = (g: GroupeCatalogue): LigneInfo[] => [
+  { libelle: "Jour", valeur: JOURS[g.jour - 1], fort: true },
+  { libelle: "Horaire", valeur: esc(horaireGroupe(g)), fort: true },
+  { libelle: "Groupe", valeur: esc(g.nom?.trim() || agesTexte(g.age_min, g.age_max)) },
+];
 
 export async function POST(req: Request) {
   try {
@@ -109,15 +92,16 @@ export async function POST(req: Request) {
         try {
           const to = await emailDe(c);
           if (to) {
-            await resend().emails.send({
-              from: process.env.RESEND_FROM_EMAIL!, to, replyTo: process.env.RESEND_TO_EMAIL,
-              subject: `Crea'Star — changement de groupe pour ${c.prenom} : ${JOURS[g.jour - 1].toLowerCase()} ${horaireGroupe(g)}`,
-              html: gabarit("Changement de groupe", `
-                <p style="font-size:15px;line-height:1.7;margin:0 0 14px;">
-                  <strong>${esc(c.prenom)}</strong> suivra désormais le parcours <strong style="color:rgb(22,92,71);">${esc(g.parcours.nom)}</strong> ${quandTexte(g)}.
-                </p>
-                <p style="font-size:15px;line-height:1.7;margin:0 0 20px;">Rien ne change pour les paiements. Une question ? Réponds simplement à ce mail.</p>`,
-                "Voir mon espace"),
+            await envoyerMail({
+              a: to,
+              sujet: `Crea'Star — changement de groupe pour ${c.prenom} : ${JOURS[g.jour - 1].toLowerCase()} ${horaireGroupe(g)}`,
+              surtitre: g.parcours.nom,
+              titre: "Changement de groupe",
+              apercu: `Nouvel horaire : ${JOURS[g.jour - 1].toLowerCase()} ${horaireGroupe(g)}.`,
+              corps: p(`<strong>${esc(c.prenom)}</strong> change de groupe. Voici son nouvel horaire :`),
+              infos: infosGroupe(g),
+              suite: p("Rien ne change pour les paiements."),
+              bouton: { label: "Voir mon espace", href: `${siteUrl()}/plateforme/dashboard` },
             });
             mailEnvoye = true;
           }
@@ -157,18 +141,16 @@ export async function POST(req: Request) {
           const to = await emailDe(c);
           if (!to) continue;
           const recap = await recapCandidature(c);
-          await resend().emails.send({
-            from: process.env.RESEND_FROM_EMAIL!, to, replyTo: process.env.RESEND_TO_EMAIL,
-            subject: `Crea'Star — le groupe de ${c.prenom} est confirmé : ${JOURS[g.jour - 1].toLowerCase()} ${horaireGroupe(g)}`,
-            html: gabarit("Le groupe est confirmé !", `
-              <p style="font-size:15px;line-height:1.7;margin:0 0 14px;">
-                <strong>${esc(c.prenom)}</strong> suivra le parcours <strong style="color:rgb(22,92,71);">${esc(g.parcours.nom)}</strong> ${quandTexte(g)}.
-              </p>
-              <p style="font-size:15px;line-height:1.7;margin:0 0 20px;">
-                Prochaine étape : la demande de paiement du solde${recap ? ` (<strong>${euros(recap.solde)}</strong>)` : ""},
-                à régler en une fois avec réduction ou en 4 fois. Elle arrive par mail.
-              </p>`,
-              "Suivre l'inscription"),
+          await envoyerMail({
+            a: to,
+            sujet: `Crea'Star — le groupe de ${c.prenom} est confirmé : ${JOURS[g.jour - 1].toLowerCase()} ${horaireGroupe(g)}`,
+            surtitre: g.parcours.nom,
+            titre: "Le groupe est confirmé !",
+            apercu: `${JOURS[g.jour - 1]} ${horaireGroupe(g)}.`,
+            corps: p(`C'est officiel : <strong>${esc(c.prenom)}</strong> a son groupe.`),
+            infos: infosGroupe(g),
+            suite: p(`Prochaine étape : le solde de l'année${recap ? ` (<strong>${euros(recap.solde)}</strong>)` : ""}, à régler en une fois avec réduction ou en 4 fois. Tu reçois la demande de paiement par mail.`),
+            bouton: { label: "Suivre l'inscription", href: `${siteUrl()}/plateforme/dashboard` },
           });
         } catch (e) {
           console.error("Mail groupe confirmé error:", e);

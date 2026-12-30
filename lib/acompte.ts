@@ -3,8 +3,9 @@
 // candidatures et calcule leur récapitulatif de prix avec lib/tarifs.ts.
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { calculerPrix, optionsChoisies, type Remise, type RecapPrix } from "@/lib/tarifs";
+import { calculerPrix, euros, optionsChoisies, type Remise, type RecapPrix } from "@/lib/tarifs";
 import { parcoursParSlug } from "@/lib/catalogue-serveur";
+import type { LigneInfo } from "@/lib/mails";
 import { lireParametre } from "@/lib/parametres";
 
 export async function remisesParCandidature(ids: string[]): Promise<Record<string, Remise[]>> {
@@ -27,17 +28,12 @@ export async function recapCandidature(c: { id: string; parcours: string; pack_s
   return calculerPrix(p, optionsChoisies(c, p), remises[c.id] ?? [], acomptePct);
 }
 
-/** Tableau HTML du récapitulatif, pour les mails */
-export function recapHtml(recap: RecapPrix, eurosFn: (n: number) => string): string {
-  const ligne = (libelle: string, montant: string, gras = false, couleur = "#111") =>
-    `<tr><td style="padding:5px 0;color:rgba(0,0,0,0.6);${gras ? "font-weight:600;color:#111;" : ""}">${libelle}</td>
-     <td style="padding:5px 0;text-align:right;color:${couleur};${gras ? "font-weight:700;" : ""}">${montant}</td></tr>`;
-  return `
-    <table style="width:100%;font-size:14px;border-collapse:collapse;margin:4px 0 16px;background:white;border-radius:12px;padding:8px 14px;">
-      ${recap.lignes.map((l) => ligne(l.libelle, (l.montant < 0 ? "−" : "") + eurosFn(Math.abs(l.montant)), false, l.montant < 0 ? "rgb(22,92,71)" : "#111")).join("")}
-      <tr><td colspan="2" style="border-top:1px solid rgba(0,0,0,0.08);padding:0;"></td></tr>
-      ${ligne("Total pour l'année", eurosFn(recap.total), true)}
-      ${ligne("Acompte à payer maintenant", eurosFn(recap.acompte), true, "rgb(22,92,71)")}
-      ${ligne("Reste après l'acompte", eurosFn(recap.solde))}
-    </table>`;
+/** Récapitulatif du prix, pour le tableau des mails */
+export function recapInfos(recap: RecapPrix): LigneInfo[] {
+  return [
+    ...recap.lignes.map((l) => ({ libelle: l.libelle, valeur: (l.montant < 0 ? "−" : "") + euros(Math.abs(l.montant)) })),
+    { libelle: "Total pour l'année", valeur: euros(recap.total) },
+    { libelle: "Acompte à payer maintenant", valeur: euros(recap.acompte), fort: true },
+    { libelle: "Reste après l'acompte", valeur: euros(recap.solde) },
+  ];
 }

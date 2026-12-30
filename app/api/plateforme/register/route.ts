@@ -1,9 +1,7 @@
 // app/api/plateforme/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { esc, essayerMail, mailDirection, siteUrl } from "@/lib/mails";
 
 export async function POST(req: NextRequest) {
   try {
@@ -80,58 +78,22 @@ export async function POST(req: NextRequest) {
 
     if (!candidatureExistante && email) {
       // Nouveau compte sans candidature → la direction doit le savoir
-      const dashboardUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/plateforme/direction`;
-
-      resend.emails.send({
-        from: process.env.RESEND_FROM_EMAIL!,
-        to: process.env.RESEND_TO_EMAIL!,
-        subject: `👤 Nouveau compte créé — ${prenomEleve} ${nomEleve} (sans candidature)`,
-        html: `
-          <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; color: #111;">
-            <div style="background: rgb(12,50,38); padding: 24px 28px; border-radius: 12px 12px 0 0;">
-              <p style="color: rgba(255,255,255,0.6); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin: 0 0 6px;">Crea'Star · Plateforme</p>
-              <h1 style="color: white; font-size: 18px; margin: 0; font-weight: 600;">
-                Nouveau compte créé — sans candidature associée
-              </h1>
-            </div>
-            <div style="background: white; padding: 24px 28px; border: 1px solid rgba(0,0,0,0.07); border-radius: 0 0 12px 12px;">
-              <table style="width: 100%; font-size: 14px; border-collapse: collapse; margin-bottom: 20px;">
-                <tr>
-                  <td style="padding: 7px 0; color: rgba(0,0,0,0.45); width: 140px;">Foyer</td>
-                  <td style="padding: 7px 0; font-weight: 500;">Famille ${nomFamille}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 7px 0; color: rgba(0,0,0,0.45);">Élève</td>
-                  <td style="padding: 7px 0;">${prenomEleve} ${nomEleve}</td>
-                </tr>
-                ${email ? `
-                <tr>
-                  <td style="padding: 7px 0; color: rgba(0,0,0,0.45);">Email</td>
-                  <td style="padding: 7px 0;"><a href="mailto:${email}" style="color: rgb(22,92,71);">${email}</a></td>
-                </tr>` : ""}
-                ${ville ? `
-                <tr>
-                  <td style="padding: 7px 0; color: rgba(0,0,0,0.45);">Ville</td>
-                  <td style="padding: 7px 0;">${ville}</td>
-                </tr>` : ""}
-              </table>
-
-              <div style="background: rgb(255,248,230); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; border: 1px solid rgba(185,151,83,0.25);">
-                <p style="font-size: 13px; color: rgb(120,80,0); margin: 0; line-height: 1.6;">
-                  ⚠️ Ce compte n'est lié à aucune candidature. Il peut s'agir d'un parent intéressé
-                  par les cours individuels ou la location de salle — ou d'une candidature déposée
-                  sous un email différent.
-                </p>
-              </div>
-
-              <a href="${dashboardUrl}"
-                style="display: inline-block; background: rgb(22,92,71); color: white; text-decoration: none; padding: 10px 20px; border-radius: 100px; font-size: 13px; font-weight: 600;">
-                Voir le tableau de bord →
-              </a>
-            </div>
-          </div>
-        `,
-      }).catch(err => console.error("Email direction (register sans candidature) error:", err));
+      await essayerMail({
+        a: mailDirection(),
+        repondreA: email,
+        sujet: `Nouveau compte — ${prenomEleve} ${nomEleve} (sans candidature)`,
+        interne: true,
+        surtitre: "Nouveau compte",
+        titre: `Famille ${nomFamille}`,
+        corps: "",
+        infos: [
+          { libelle: "Élève", valeur: esc(`${prenomEleve} ${nomEleve}`) },
+          { libelle: "Mail", valeur: esc(email) },
+          ...(ville ? [{ libelle: "Ville", valeur: esc(ville) }] : []),
+        ],
+        encadre: "Ce compte n'est relié à aucune candidature. Il peut s'agir d'une personne intéressée par les cours individuels ou la location, ou d'une candidature déposée avec une autre adresse.",
+        bouton: { label: "Ouvrir l'espace direction", href: `${siteUrl()}/plateforme/direction` },
+      });
     }
 
     return NextResponse.json({ success: true });

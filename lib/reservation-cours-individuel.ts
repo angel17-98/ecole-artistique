@@ -1,22 +1,12 @@
+// lib/reservation-cours-individuel.ts
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { esc, essayerMail, p, siteUrl } from "@/lib/mails";
+import { euros } from "@/lib/tarifs";
 
 // Un cours dure réellement 45 minutes — cf. commentaire historique dans
 // l'ancien route.ts (fin_blocage = marge technique de 60min pour le prof,
 // jamais l'heure de fin réelle du cours affichée à la famille).
 const DUREE_COURS_MIN = 45;
-
-async function sendEmail(params: Parameters<typeof resend.emails.send>[0]) {
-  try {
-    const result = await resend.emails.send(params);
-    if (result.error) console.error("Resend error (réservation cours individuel):", result.error);
-    return result;
-  } catch (err) {
-    console.error("sendEmail exception (réservation cours individuel):", err);
-  }
-}
 
 async function sendNotification(
   userId: string, type: string, titre: string, contenu: string, lien?: string
@@ -143,60 +133,22 @@ export async function confirmerReservationCoursIndividuel(
     const heureLabel = `${formatHeureFr(creneau.debut)} – ${formatHeureFr(finCours)}`;
     const modeLabel = mode === "annuel" ? "Abonnement annuel" : "À la séance";
 
-    await sendEmail({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to: userEmail,
-      subject: `Réservation confirmée — ${creneau.discipline} le ${dateLabel}`,
-      html: `
-        <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; color: #111;">
-          <div style="background: rgb(22,92,71); padding: 28px 32px; border-radius: 16px 16px 0 0;">
-            <p style="color: rgba(255,255,255,0.6); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; margin: 0 0 8px;">
-              Crea'Star · Cours individuel
-            </p>
-            <h1 style="color: white; font-size: 20px; margin: 0; font-weight: 600;">
-              Réservation confirmée pour ${eleve.prenom} 🎉
-            </h1>
-          </div>
-          <div style="background: white; padding: 28px 32px; border: 1px solid rgba(0,0,0,0.06); border-radius: 0 0 16px 16px;">
-            <table style="width: 100%; font-size: 14px; border-collapse: collapse; margin-bottom: 20px;">
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45); width: 120px;">Discipline</td>
-                <td style="padding: 6px 0; font-weight: 500;">${creneau.discipline}</td>
-              </tr>
-              ${profNomComplet ? `
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45);">Intervenant</td>
-                <td style="padding: 6px 0;">${profNomComplet}</td>
-              </tr>` : ""}
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45);">Date</td>
-                <td style="padding: 6px 0; text-transform: capitalize;">${dateLabel}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45);">Horaire</td>
-                <td style="padding: 6px 0;">${heureLabel}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45);">Formule</td>
-                <td style="padding: 6px 0;">${modeLabel}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: rgba(0,0,0,0.45);">Tarif</td>
-                <td style="padding: 6px 0; font-weight: 600; color: rgb(22,92,71);">
-                  ${tarifFinal === 0 ? "Offert (carte fidélité)" : `${tarifFinal} €`}
-                </td>
-              </tr>
-            </table>
-            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/plateforme/planning"
-              style="display: inline-block; background: rgb(22,92,71); color: white; padding: 12px 26px; border-radius: 100px; text-decoration: none; font-size: 14px; font-weight: 600;">
-              Voir dans mon planning →
-            </a>
-            <p style="font-size: 12px; color: rgba(0,0,0,0.35); margin-top: 24px;">
-              Une question ou besoin de modifier ce créneau ? Contacte la direction.<br/>L'équipe Crea'Star
-            </p>
-          </div>
-        </div>
-      `,
+    await essayerMail({
+      a: userEmail,
+      sujet: `Réservation confirmée — ${creneau.discipline} le ${dateLabel}`,
+      surtitre: "Cours individuel",
+      titre: "Réservation confirmée !",
+      apercu: `${creneau.discipline}, ${dateLabel}, ${heureLabel}.`,
+      corps: p(`Le cours de <strong>${esc(eleve.prenom)}</strong> est réservé. Voici les détails :`),
+      infos: [
+        { libelle: "Date", valeur: esc(dateLabel), fort: true },
+        { libelle: "Horaire", valeur: esc(heureLabel), fort: true },
+        { libelle: "Discipline", valeur: esc(creneau.discipline) },
+        ...(profNomComplet ? [{ libelle: "Avec", valeur: esc(profNomComplet) }] : []),
+        { libelle: "Formule", valeur: modeLabel },
+        { libelle: "Tarif", valeur: tarifFinal === 0 ? "Offert (carte fidélité)" : euros(Number(tarifFinal)) },
+      ],
+      bouton: { label: "Voir dans mon planning", href: `${siteUrl()}/plateforme/planning` },
     });
 
     await sendNotification(

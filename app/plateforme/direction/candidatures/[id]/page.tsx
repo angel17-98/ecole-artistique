@@ -2,7 +2,13 @@
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { redirect, notFound } from "next/navigation";
-import CandidatureDetailClient from "./CandidatureDetailClient";
+import { chargerCatalogue, chargerCriteres } from "@/lib/catalogue-serveur";
+import { libelleGroupeComplet } from "@/lib/catalogue";
+import { STATUTS_GROUPES, groupesDemandes } from "@/lib/groupes";
+import { lireParametre } from "@/lib/parametres";
+import { optionsChoisies } from "@/lib/tarifs";
+import { valeurEval } from "@/lib/dossier";
+import CandidatureDetailClient, { type GroupeFiche } from "./CandidatureDetailClient";
 
 export default async function CandidatureDetailPage(props: {
   params: Promise<{ id: string }> | { id: string };
@@ -38,38 +44,31 @@ export default async function CandidatureDetailPage(props: {
     }
   }
 
-  // ── Groupe assigné (nom + planning) ──────────────────────────────────────
-  let groupeAssigne: {
-    id: string;
-    nom: string;
-    jour_semaine?: string | null;
-    heure_debut?: string | null;
-    heure_fin?: string | null;
-    places_max: number;
-    placesOccupees: number;
-  } | null = null;
+  // ── Parcours, groupes et auto-évaluation : tout vient du catalogue ────────
+  const [cat, criteres, capaciteDefaut] = await Promise.all([
+    chargerCatalogue(), chargerCriteres(), lireParametre("places_par_groupe"),
+  ]);
+  const fiche = cat.parSlug[candidature.parcours] ?? null;
+  const g = candidature.groupe_id ? cat.groupeParId[candidature.groupe_id] : null;
 
-  if (candidature.groupe_inscription_id) {
-    const { data: groupe } = await supabaseAdmin
-      .from("groupes_inscription")
-      .select("id, nom, jour_semaine, heure_debut, heure_fin, places_max")
-      .eq("id", candidature.groupe_inscription_id)
-      .single();
-
-    if (groupe) {
-      // Compter les élèves dans ce groupe
-      const { count } = await supabaseAdmin
-        .from("candidatures")
-        .select("id", { count: "exact", head: true })
-        .eq("groupe_inscription_id", groupe.id)
-        .in("statut", ["validee", "acceptee", "place_proposee", "inscrit"]);
-
-      groupeAssigne = {
-        ...groupe,
-        placesOccupees: count ?? 0,
-      };
-    }
+  let groupe: GroupeFiche | null = null;
+  if (g) {
+    const { count } = await supabaseAdmin
+      .from("candidatures")
+      .select("id", { count: "exact", head: true })
+      .eq("groupe_id", g.id)
+      .in("statut", [...STATUTS_GROUPES]);
+    groupe = { nom: libelleGroupeComplet(g), places: g.capacite ?? capaciteDefaut, occupees: count ?? 0 };
   }
+  const demandes = groupesDemandes(candidature, fiche ? cat.groupes.filter((x) => x.parcours_id === fiche.id) : []);
+  const choisies = optionsChoisies(candidature, fiche);
+  const options = (fiche?.options ?? []).filter((o) => choisies.includes(o.cle)).map((o) => o.libelle);
+
+  // Toutes les réponses données, même si la fiche du parcours a changé depuis
+  const evaluations = criteres.flatMap((c) => {
+    const valeur = valeurEval(candidature, c.cle);
+    return valeur === null ? [] : [{ cle: c.cle, label: c.label, valeur, niveau: c.niveaux[valeur - 1] ?? "" }];
+  });
 
   // ── Notes direction ───────────────────────────────────────────────────────
   const { data: notesDiriData } = await supabase
@@ -103,7 +102,11 @@ export default async function CandidatureDetailPage(props: {
       rang={rang}
       totalParcours={(allSameParcours ?? []).length}
       notesDiri={notesDiri}
-      groupeAssigne={groupeAssigne}
+      parcoursNom={fiche?.nom ?? candidature.parcours}
+      groupe={groupe}
+      groupesDemandes={demandes}
+      options={options}
+      evaluations={evaluations}
       currentUserPrenom={profile?.prenom ?? "Direction"}
       currentUserNom={profile?.nom ?? ""}
     />

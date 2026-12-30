@@ -16,12 +16,11 @@ import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { nomDuParcours } from "@/lib/catalogue-serveur";
 import { euros } from "@/lib/tarifs";
 import {
-  formulesCandidature, lignesPaiement, confirmerPaiement, emailCandidature, envoyerMail, gabaritMail, aujourdhui,
+  formulesCandidature, lignesPaiement, confirmerPaiement, emailCandidature, aujourdhui,
 } from "@/lib/paiements";
+import { envoyerMail, esc, p, siteUrl } from "@/lib/mails";
 
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const dateFr = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
 const decaler = (iso: string, jours: number) => {
@@ -44,8 +43,6 @@ export async function POST(req: Request) {
     const direction = await checkDirection();
     if (!direction) return erreur("Non autorisé", 403);
     const body = await req.json().catch(() => null);
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
-    const espace = { label: "Choisir et payer", href: `${site}/plateforme/dashboard` };
 
     // ── Demandes de paiement ────────────────────────────────────────────────
     if (body?.action === "envoyer_demandes") {
@@ -65,20 +62,21 @@ export async function POST(req: Request) {
         const to = await emailCandidature(c);
         if (!to) continue;
         try {
-          await envoyerMail(to, `Crea'Star — demande de paiement pour ${c.prenom}`, gabaritMail(
-            "Demande de paiement",
-            `<p style="margin:0 0 12px;">Le groupe de <strong>${esc(c.prenom)}</strong> (parcours
-             <strong style="color:rgb(22,92,71);">${esc(await nomDuParcours(c.parcours))}</strong>) est confirmé.
-             Il reste le solde de l'année, à régler au choix :</p>
-             <ul style="margin:0 0 12px;padding-left:20px;">
-               <li><strong>en une fois : ${euros(f.unique.montant)}</strong> (−${f.reductionUnique} %, tu économises ${euros(f.economie)}),
-                   avant le ${dateFr(f.unique.echeance)} ;</li>
-               <li><strong>en 4 fois : 4 × ${euros(f.quatre[0].montant)}</strong>, avant le ${f.quatre.map((e) => dateFr(e.echeance)).join(", ")}.</li>
-             </ul>
-             <p style="margin:0;">Choisis ta formule et paie depuis ton espace (Bancontact ou virement).
-             Chaque montant doit être payé avant sa date : sans paiement, pas d'accès aux cours de la période.</p>`,
-            espace,
-          ));
+          await envoyerMail({
+            a: to,
+            sujet: `Crea'Star — demande de paiement pour ${c.prenom}`,
+            surtitre: await nomDuParcours(c.parcours),
+            titre: "Choisis ta formule de paiement",
+            apercu: `En une fois : ${euros(f.unique.montant)}, ou en 4 fois : 4 × ${euros(f.quatre[0].montant)}.`,
+            corps: p(`Le groupe de <strong>${esc(c.prenom)}</strong> est confirmé. Il reste le solde de l'année, à régler en une fois ou en 4 fois.`),
+            infos: [
+              { libelle: `En une fois, avant le ${dateFr(f.unique.echeance)} (tu économises ${euros(f.economie)})`, valeur: euros(f.unique.montant), fort: true },
+              ...f.quatre.map((e, i) => ({ libelle: `En 4 fois, ${i + 1}/4, avant le ${dateFr(e.echeance)}`, valeur: euros(e.montant) })),
+            ],
+            encadre: "Chaque montant doit être payé avant sa date : sans paiement, pas d'accès aux cours de la période.",
+            bouton: { label: "Choisir et payer", href: `${siteUrl()}/plateforme/dashboard` },
+            note: "Tu paies en ligne par Bancontact ou par virement.",
+          });
           await supabaseAdmin.from("candidatures").update({ demande_paiement_at: new Date().toISOString() }).eq("id", c.id);
           await supabaseAdmin.from("notes_direction").insert({
             candidature_id: c.id, auteur_id: direction.id, type: "action",
@@ -103,24 +101,33 @@ export async function POST(req: Request) {
       const aRappeler = ((dues ?? []) as any[]).filter((p) => !p.rappel_at || p.rappel_at.slice(0, 10) <= decaler(auj, -7));
 
       let envoyes = 0;
-      for (const p of aRappeler) {
+      for (const p_ of aRappeler) {
         const { data: c } = await supabaseAdmin
-          .from("candidatures").select("id, user_id, email, prenom, parcours").eq("id", p.candidature_id).maybeSingle();
+          .from("candidatures").select("id, user_id, email, prenom, parcours").eq("id", p_.candidature_id).maybeSingle();
         if (!c) continue;
         const to = await emailCandidature(c);
         if (!to) continue;
-        const retard = p.echeance < auj;
+        const retard = p_.echeance < auj;
         try {
-          await envoyerMail(to, `Crea'Star — ${retard ? "paiement en retard" : "rappel de paiement"} pour ${c.prenom}`, gabaritMail(
-            retard ? "Paiement en retard" : "Rappel de paiement",
-            `<p style="margin:0 0 12px;">${esc(p.libelle)} pour <strong>${esc(c.prenom)}</strong> :
-             <strong>${euros(Number(p.montant))}</strong>, ${retard ? "qui était à payer le" : "à payer avant le"} <strong>${dateFr(p.echeance)}</strong>.</p>
-             <p style="margin:0;">${retard
-               ? "Sans paiement, l'accès aux cours de la période n'est pas possible. Si tu as déjà payé par virement, il est peut-être en route : ne tiens pas compte de ce mail."
-               : "Sans paiement à cette date, l'accès aux cours de la période n'est pas possible."}</p>`,
-            { label: "Payer maintenant", href: `${site}/plateforme/dashboard` },
-          ));
-          await supabaseAdmin.from("paiements").update({ rappel_at: new Date().toISOString() }).eq("id", p.id);
+          await envoyerMail({
+            a: to,
+            sujet: `Crea'Star — ${retard ? "paiement en retard" : "rappel de paiement"} pour ${c.prenom}`,
+            surtitre: await nomDuParcours(c.parcours),
+            titre: retard ? "Un paiement est en retard" : "Un paiement arrive à échéance",
+            apercu: `${euros(Number(p_.montant))}, ${retard ? "à payer depuis le" : "à payer avant le"} ${dateFr(p_.echeance)}.`,
+            corps: p(retard
+              ? `Le paiement ci-dessous pour <strong>${esc(c.prenom)}</strong> ne nous est pas encore parvenu.`
+              : `Petit rappel pour <strong>${esc(c.prenom)}</strong> : le paiement ci-dessous est à faire bientôt.`),
+            infos: [
+              { libelle: p_.libelle, valeur: euros(Number(p_.montant)), fort: true },
+              { libelle: retard ? "À payer depuis le" : "À payer avant le", valeur: dateFr(p_.echeance) },
+            ],
+            encadre: retard
+              ? "Sans paiement, l'accès aux cours de la période n'est pas possible. Déjà payé par virement ? Il est peut-être en route : ne tiens pas compte de ce mail."
+              : "Sans paiement à cette date, l'accès aux cours de la période n'est pas possible.",
+            bouton: { label: "Payer maintenant", href: `${siteUrl()}/plateforme/dashboard` },
+          });
+          await supabaseAdmin.from("paiements").update({ rappel_at: new Date().toISOString() }).eq("id", p_.id);
           envoyes++;
         } catch (e) {
           console.error("Mail rappel error:", e);

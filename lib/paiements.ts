@@ -2,7 +2,6 @@
 // Côté serveur uniquement (03/12/2026) : échéancier du solde, création des
 // paiements Mollie et confirmation d'un paiement reçu.
 
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { getMollieClient } from "@/lib/mollie";
 import { construireAnnee, type CreneauPlanning, type EvenementCalendrier } from "@/lib/calendrier";
@@ -10,11 +9,8 @@ import { calculerFormules, soldeApresAcompte, euros, type Formules, type LigneEc
 import { recapCandidature } from "@/lib/acompte";
 import { nomDuParcours } from "@/lib/catalogue-serveur";
 import { lireParametre } from "@/lib/parametres";
+import { envoyerMail, esc, mailDirection, p, siteUrl } from "@/lib/mails";
 
-let _resend: Resend | null = null;
-const resend = () => (_resend ??= new Resend(process.env.RESEND_API_KEY));
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 export const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
@@ -142,49 +138,30 @@ export async function emailCandidature(c: { email?: string | null; user_id?: str
   return (await supabaseAdmin.auth.admin.getUserById(c.user_id)).data?.user?.email ?? null;
 }
 
-export function gabaritMail(titre: string, corps: string, bouton?: { label: string; href: string }) {
-  return `
-    <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#111;">
-      <div style="background:rgb(22,92,71);padding:26px 30px;border-radius:16px 16px 0 0;">
-        <p style="color:rgba(255,255,255,0.6);font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Crea'Star</p>
-        <h1 style="color:white;font-size:21px;margin:0;font-weight:600;">${esc(titre)}</h1>
-      </div>
-      <div style="background:#f9f8f5;padding:26px 30px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
-        <div style="font-size:15px;line-height:1.7;margin:0 0 20px;">${corps}</div>
-        ${bouton ? `<a href="${bouton.href}" style="display:inline-block;background:rgb(22,92,71);color:white;padding:11px 22px;border-radius:100px;text-decoration:none;font-size:13px;font-weight:600;">${esc(bouton.label)}</a>` : ""}
-        <p style="font-size:13px;color:rgba(0,0,0,0.45);margin:24px 0 0;">L'équipe Crea'Star</p>
-      </div>
-    </div>`;
-}
-
-export async function envoyerMail(to: string, sujet: string, html: string) {
-  await resend().emails.send({ from: process.env.RESEND_FROM_EMAIL!, to, replyTo: process.env.RESEND_TO_EMAIL, subject: sujet, html });
-}
-
 /**
  * Paiement reçu (appelé par le webhook Mollie, ou par la direction pour un
  * paiement reçu autrement). Idempotent. Au premier paiement du solde, l'élève
  * passe à « inscrit » et en Premium.
  */
 export async function confirmerPaiement(paiementId: string, opts: { mollieId?: string; auteurId?: string; parQui?: string }) {
-  const { data: p } = await supabaseAdmin
+  const { data: p_ } = await supabaseAdmin
     .from("paiements").select("id, candidature_id, libelle, montant, statut").eq("id", paiementId).maybeSingle();
-  if (!p || p.statut === "paye") return;
+  if (!p_ || p_.statut === "paye") return;
 
   // Ligne annulée (la famille a changé de formule) mais l'argent est bien arrivé :
   // on l'enregistre quand même et on prévient la direction pour qu'elle régularise.
-  const ligneAnnulee = p.statut === "annule";
+  const ligneAnnulee = p_.statut === "annule";
 
   const { error } = await supabaseAdmin
     .from("paiements")
     .update({ statut: "paye", paye_at: new Date().toISOString(), ...(opts.mollieId ? { mollie_id: opts.mollieId } : {}) })
-    .eq("id", p.id).neq("statut", "paye");
+    .eq("id", p_.id).neq("statut", "paye");
   if (error) { console.error("Confirmation paiement error:", error); return; }
 
   const { data: c } = await supabaseAdmin
     .from("candidatures")
     .select("id, user_id, email, prenom, nom, parcours, statut, eleve_id")
-    .eq("id", p.candidature_id).maybeSingle();
+    .eq("id", p_.candidature_id).maybeSingle();
   if (!c) return;
 
   const devientInscrit = c.statut === "groupe_confirme";
@@ -193,34 +170,52 @@ export async function confirmerPaiement(paiementId: string, opts: { mollieId?: s
     if (c.eleve_id) await supabaseAdmin.from("eleves").update({ statut_premium: true }).eq("id", c.eleve_id);
   }
 
-  const montant = euros(Number(p.montant));
+  const montant = euros(Number(p_.montant));
   const auteur = opts.auteurId ?? c.user_id;
   if (auteur) {
     await supabaseAdmin.from("notes_direction").insert({
       candidature_id: c.id, auteur_id: auteur, type: "action",
-      contenu: `💳 ${p.libelle} payé : ${montant}${opts.parQui ? ` (enregistré à la main par ${opts.parQui})` : opts.mollieId ? ` (Mollie ${opts.mollieId})` : ""}${devientInscrit ? " · élève inscrit·e" : ""}${ligneAnnulee ? " · ⚠️ paiement reçu sur une formule abandonnée par la famille : vérifier l'échéancier (doublon possible) et rembourser ou ajuster à la main" : ""}`,
+      contenu: `💳 ${p_.libelle} payé : ${montant}${opts.parQui ? ` (enregistré à la main par ${opts.parQui})` : opts.mollieId ? ` (Mollie ${opts.mollieId})` : ""}${devientInscrit ? " · élève inscrit·e" : ""}${ligneAnnulee ? " · ⚠️ paiement reçu sur une formule abandonnée par la famille : vérifier l'échéancier (doublon possible) et rembourser ou ajuster à la main" : ""}`,
     });
   }
 
   // Mails (non bloquants)
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
   const parcours = await nomDuParcours(c.parcours);
   const mails: Promise<unknown>[] = [];
   const to = await emailCandidature(c);
   if (to) {
-    mails.push(envoyerMail(to, `Crea'Star — paiement reçu pour ${c.prenom}`, gabaritMail(
-      devientInscrit ? "Inscription confirmée !" : "Paiement reçu",
-      `<p style="margin:0 0 12px;">Merci ! Nous avons bien reçu <strong>${montant}</strong> (${esc(p.libelle)}) pour
-       <strong>${esc(c.prenom)}</strong>, parcours <strong style="color:rgb(22,92,71);">${esc(parcours)}</strong>.</p>
-       ${devientInscrit ? `<p style="margin:0;">L'inscription est confirmée : bienvenue chez Crea'Star !</p>` : ""}`,
-      { label: "Voir mon espace", href: `${site}/plateforme/dashboard` },
-    )));
+    mails.push(envoyerMail({
+      a: to,
+      sujet: `Crea'Star — paiement reçu pour ${c.prenom}`,
+      surtitre: parcours,
+      titre: devientInscrit ? "Inscription confirmée !" : "Paiement bien reçu",
+      apercu: `${montant} reçus pour ${c.prenom}.`,
+      corps: p(devientInscrit
+        ? `Merci ! L'inscription de <strong>${esc(c.prenom)}</strong> est confirmée. Bienvenue chez Crea'Star !`
+        : `Merci ! Nous avons bien reçu le paiement pour <strong>${esc(c.prenom)}</strong>.`),
+      infos: [
+        { libelle: p_.libelle, valeur: montant, fort: true },
+        { libelle: "Reçu le", valeur: new Date().toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" }) },
+      ],
+      bouton: { label: "Voir mon espace", href: `${siteUrl()}/plateforme/dashboard` },
+    }));
   }
-  mails.push(envoyerMail(process.env.RESEND_TO_EMAIL!, `[${ligneAnnulee ? "⚠️ À vérifier · " : ""}Paiement reçu] ${c.prenom} ${c.nom ?? ""} — ${p.libelle} · ${montant}`,
-    `<p style="font-family:sans-serif;font-size:14px;">${esc(c.prenom)} ${esc(c.nom ?? "")} (${esc(parcours)}) : ${esc(p.libelle)}, <strong>${montant}</strong>.
-     ${ligneAnnulee ? "<br><strong>⚠️ Ce paiement concerne une formule que la famille avait abandonnée (changement une fois ↔ 4 fois). Vérifie l'échéancier dans l'écran Paiements : il peut y avoir un doublon à rembourser ou à ajuster.</strong>" : ""}
-     ${devientInscrit ? "<br>L'élève est maintenant <strong>inscrit·e</strong>." : ""}
-     <br><a href="${site}/plateforme/direction/paiements">Voir les paiements</a></p>`));
+  mails.push(envoyerMail({
+    a: mailDirection(),
+    sujet: `[${ligneAnnulee ? "À vérifier · " : ""}Paiement reçu] ${c.prenom} ${c.nom ?? ""} — ${p_.libelle} · ${montant}`,
+    interne: true,
+    surtitre: "Paiement reçu",
+    titre: `${c.prenom} ${c.nom ?? ""}`,
+    corps: devientInscrit ? p("L'élève est maintenant <strong>inscrit·e</strong>.") : "",
+    infos: [
+      { libelle: "Parcours", valeur: esc(parcours) },
+      { libelle: p_.libelle, valeur: montant, fort: true },
+    ],
+    encadre: ligneAnnulee
+      ? "<strong>À vérifier :</strong> ce paiement concerne une formule que la famille avait abandonnée (changement une fois ↔ 4 fois). Regarde l'échéancier dans l'écran Paiements : il peut y avoir un doublon à rembourser ou à ajuster."
+      : undefined,
+    bouton: { label: "Voir les paiements", href: `${siteUrl()}/plateforme/direction/paiements` },
+  }));
   (await Promise.allSettled(mails)).forEach((r, i) => {
     if (r.status === "rejected") console.error(`Mail paiement #${i} error:`, r.reason);
   });

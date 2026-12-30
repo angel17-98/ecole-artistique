@@ -7,7 +7,6 @@
 // de la requête), et chaque traitement est idempotent : Mollie peut appeler
 // plusieurs fois pour le même paiement.
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { getMollieClient } from "@/lib/mollie";
 import { confirmerReservationCoursIndividuel } from "@/lib/reservation-cours-individuel";
@@ -15,12 +14,8 @@ import { recapCandidature } from "@/lib/acompte";
 import { suivrePaiementMollie } from "@/lib/paiements";
 import { euros } from "@/lib/tarifs";
 import { nomDuParcours } from "@/lib/catalogue-serveur";
+import { envoyerMail, esc, mailDirection, p, siteUrl } from "@/lib/mails";
 
-// Créé à la première utilisation (sinon le build échoue sans la variable)
-let _resend: Resend | null = null;
-const resend = () => (_resend ??= new Resend(process.env.RESEND_API_KEY));
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 export async function POST(req: Request) {
   const bodyText = await req.text();
@@ -167,7 +162,6 @@ async function handleAcompte(payment: any, metadata: Record<string, any>) {
 
   // ── Mails (non bloquants) ──
   const parcours = await nomDuParcours(c.parcours);
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
   let to: string | null = c.email ?? null;
   if (!to && c.user_id) {
     const { data } = await supabaseAdmin.auth.admin.getUserById(c.user_id);
@@ -177,40 +171,36 @@ async function handleAcompte(payment: any, metadata: Record<string, any>) {
 
   const mails: Promise<unknown>[] = [];
   if (to) {
-    mails.push(resend().emails.send({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to,
-      replyTo: process.env.RESEND_TO_EMAIL,
-      subject: `Crea'Star — la place de ${c.prenom} est réservée`,
-      html: `
-        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#111;">
-          <div style="background:rgb(22,92,71);padding:26px 30px;border-radius:16px 16px 0 0;">
-            <p style="color:rgba(255,255,255,0.6);font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Crea'Star</p>
-            <h1 style="color:white;font-size:21px;margin:0;font-weight:600;">Place réservée !</h1>
-          </div>
-          <div style="background:#f9f8f5;padding:26px 30px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
-            <p style="font-size:15px;line-height:1.7;margin:0 0 12px;">
-              Merci ! L'acompte de <strong>${euros(montant)}</strong> est bien reçu : la place de <strong>${esc(c.prenom)}</strong>
-              dans le parcours <strong style="color:rgb(22,92,71);">${esc(parcours)}</strong> est réservée.
-            </p>
-            <p style="font-size:15px;line-height:1.7;margin:0 0 20px;">
-              Prochaine étape : on compose les groupes et on confirme le jour. Tu reçois ensuite la facture du solde
-              ${recap ? `(<strong>${euros(recap.solde)}</strong>)` : ""}, payable en 4 fois ou en une fois avec réduction.
-            </p>
-            <a href="${site}/plateforme/dashboard" style="display:inline-block;background:rgb(22,92,71);color:white;padding:11px 22px;border-radius:100px;text-decoration:none;font-size:13px;font-weight:600;">Suivre l'inscription</a>
-            <p style="font-size:13px;color:rgba(0,0,0,0.45);margin:24px 0 0;">L'équipe Crea'Star</p>
-          </div>
-        </div>`,
+    mails.push(envoyerMail({
+      a: to,
+      sujet: `Crea'Star — la place de ${c.prenom} est réservée`,
+      surtitre: parcours,
+      titre: "Place réservée !",
+      apercu: `L'acompte de ${euros(montant)} est bien reçu.`,
+      corps: p(`Merci ! Nous avons bien reçu l'acompte : la place de <strong>${esc(c.prenom)}</strong> est réservée.`),
+      infos: [
+        { libelle: "Acompte reçu", valeur: euros(montant), fort: true },
+        ...(recap ? [{ libelle: "Reste pour l'année", valeur: euros(recap.solde) }] : []),
+      ],
+      suite: p("Prochaine étape : on compose les groupes et on confirme le jour. Tu reçois ensuite la demande de paiement du solde, à régler en 4 fois ou en une fois avec réduction."),
+      bouton: { label: "Suivre l'inscription", href: `${siteUrl()}/plateforme/dashboard` },
     }));
   }
-  mails.push(resend().emails.send({
-    from: process.env.RESEND_FROM_EMAIL!,
-    to: process.env.RESEND_TO_EMAIL!,
-    subject: `[Acompte payé] ${c.prenom} ${c.nom ?? ""} — ${parcours} · ${euros(montant)}`,
-    html: `<p style="font-family:sans-serif;font-size:14px;">Acompte de <strong>${euros(montant)}</strong> payé pour
-      <strong>${esc(c.prenom)} ${esc(c.nom ?? "")}</strong> (${esc(parcours)}).
-      ${c.statut !== "validee" ? `<br><strong>⚠️ La candidature n'était pas au statut « acceptée » au moment du paiement (${esc(c.statut)}) : à vérifier.</strong>` : ""}
-      <br><a href="${site}/plateforme/direction/candidatures/${c.id}">Voir la candidature</a></p>`,
+  mails.push(envoyerMail({
+    a: mailDirection(),
+    sujet: `[Acompte payé] ${c.prenom} ${c.nom ?? ""} — ${parcours} · ${euros(montant)}`,
+    interne: true,
+    surtitre: "Acompte payé",
+    titre: `${c.prenom} ${c.nom ?? ""}`,
+    corps: "",
+    infos: [
+      { libelle: "Parcours", valeur: esc(parcours) },
+      { libelle: "Acompte", valeur: euros(montant), fort: true },
+    ],
+    encadre: c.statut !== "validee"
+      ? `<strong>À vérifier :</strong> la candidature n'était pas au statut « acceptée » au moment du paiement (${esc(c.statut)}).`
+      : undefined,
+    bouton: { label: "Voir la candidature", href: `${siteUrl()}/plateforme/direction/candidatures/${c.id}` },
   }));
 
   (await Promise.allSettled(mails)).forEach((r, i) => {

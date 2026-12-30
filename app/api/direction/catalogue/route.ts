@@ -4,6 +4,8 @@
 // POST { action: "parcours_enregistrer", parcours }   (avec id = mise à jour)
 // POST { action: "parcours_archiver", id, archive }   → masque partout sans rien perdre
 // POST { action: "parcours_supprimer", id }           → seulement s'il n'a jamais servi
+// POST { action: "evaluation_enregistrer", critere }  (avec cle = mise à jour) → { critere }
+// POST { action: "evaluation_archiver", cle, archive } → n'est plus proposé ; les parcours qui l'utilisent le gardent
 // POST { action: "groupe_enregistrer", groupe }       (avec id = mise à jour)
 // POST { action: "groupe_archiver", id, archive }
 // POST { action: "groupe_supprimer", id }             → seulement s'il n'a pas d'élève
@@ -12,7 +14,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { EVALUATIONS, slugDe } from "@/lib/catalogue";
+import { slugDe } from "@/lib/catalogue";
+import { chargerCriteres } from "@/lib/catalogue-serveur";
 
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 const texte = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -23,7 +26,6 @@ const entier = (v: unknown): number | null => {
 };
 const heure = (v: unknown) => (typeof v === "string" && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : null);
 const dateOk = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-const CLES_EVAL = new Set(EVALUATIONS.map((e) => e.cle));
 
 async function checkDirection() {
   const supabase = await createClient();
@@ -42,6 +44,7 @@ export async function POST(req: Request) {
       // ── Parcours ───────────────────────────────────────────────────────────
       case "parcours_enregistrer": {
         const p = body.parcours ?? {};
+        const clesEval = new Set((await chargerCriteres()).map((c) => c.cle));
         const nom = texte(p.nom, 80);
         if (!nom) return erreur("Donne un nom au parcours");
         const prix = Number(p.prix);
@@ -68,7 +71,7 @@ export async function POST(req: Request) {
           acompte: p.acompte !== false,
           age_min: ageMin, age_max: ageMax,
           age_sur_niveau: p.age_sur_niveau === true,
-          evaluations: (Array.isArray(p.evaluations) ? p.evaluations : []).filter((e: string) => CLES_EVAL.has(e)),
+          evaluations: (Array.isArray(p.evaluations) ? p.evaluations : []).filter((e: string) => clesEval.has(e)),
           video_requise: p.video_requise === true,
           video_consigne: texte(p.video_consigne, 1000) || null,
           visible_site: p.visible_site === true,
@@ -109,6 +112,38 @@ export async function POST(req: Request) {
         if ((count ?? 0) > 0) return erreur("Ce parcours a déjà des candidatures : archive-le plutôt (il disparaît du site sans rien perdre)", 409);
         await supabaseAdmin.from("catalogue_groupes").delete().eq("parcours_id", p.id);
         const { error } = await supabaseAdmin.from("catalogue_parcours").delete().eq("id", p.id);
+        if (error) return erreur(error.message, 500);
+        return NextResponse.json({ success: true });
+      }
+
+      // ── Critères d'auto-évaluation ─────────────────────────────────────────
+      case "evaluation_enregistrer": {
+        const label = texte(body.critere?.label, 60);
+        const niveaux = (Array.isArray(body.critere?.niveaux) ? body.critere.niveaux : []).map((n: unknown) => texte(n, 40));
+        if (!label) return erreur("Donne un nom au critère");
+        if (niveaux.length !== 5 || niveaux.some((n: string) => !n)) return erreur("Remplis les 5 niveaux");
+
+        const existants = await chargerCriteres();
+        const cleActuelle = texte(body.critere?.cle, 80);
+        if (existants.some((c) => c.cle !== cleActuelle && !c.archive && c.label.toLowerCase() === label.toLowerCase())) {
+          return erreur(`Le critère « ${label} » existe déjà`, 409);
+        }
+        if (cleActuelle) {
+          const { error } = await supabaseAdmin.from("catalogue_evaluations").update({ label, niveaux }).eq("cle", cleActuelle);
+          if (error) return erreur(error.message, 500);
+          return NextResponse.json({ success: true, critere: { cle: cleActuelle, label, niveaux, archive: false } });
+        }
+        const pris = new Set(existants.map((c) => c.cle));
+        const base = `perso-${slugDe(label) || "critere"}`;
+        let cle = base;
+        for (let i = 2; pris.has(cle); i++) cle = `${base}-${i}`;
+        const { error } = await supabaseAdmin.from("catalogue_evaluations").insert({ cle, label, niveaux });
+        if (error) return erreur(error.message, 500);
+        return NextResponse.json({ success: true, critere: { cle, label, niveaux, archive: false } });
+      }
+
+      case "evaluation_archiver": {
+        const { error } = await supabaseAdmin.from("catalogue_evaluations").update({ archive: body.archive === true }).eq("cle", body.cle);
         if (error) return erreur(error.message, 500);
         return NextResponse.json({ success: true });
       }

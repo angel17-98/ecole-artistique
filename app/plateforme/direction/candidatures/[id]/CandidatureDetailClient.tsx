@@ -6,18 +6,12 @@ import BlocInscription from "@/app/components/plateforme/direction/BlocInscripti
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { styleStatut } from "@/lib/statuts";
 import {
-  ArrowLeft, CheckCircle2, XCircle, Clock, Send, Mail,
-  User, MapPin, Music, Phone, FileVideo, ExternalLink,
-  Hourglass, UserCheck, Calendar, AlertCircle,X,
+  ArrowLeft, CheckCircle2, XCircle, Send, Mail, User, MapPin, Music, Phone, ExternalLink, UserCheck, Calendar, X,
 } from "lucide-react";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
-type Statut =
-  | "en_attente" | "info_complementaire" | "validee"
-  | "liste_attente" | "place_proposee" | "inscrit" | "refusee"
-  | "expiree" | "sans_reponse";
-
 type NoteType = "action" | "email" | "systeme" | "note";
 
 interface NoteDiri {
@@ -29,29 +23,10 @@ interface NoteDiri {
   auteur_nom: string;
 }
 
-const PARCOURS_LABELS: Record<string, string> = {
-  "full-artist":      "Full Artist",
-  "comedie-musicale": "Comédie Musicale",
-  "eveil-musical":    "Éveil Musical",
-};
+/** Groupe du catalogue attribué par la direction */
+export interface GroupeFiche { nom: string; places: number; occupees: number }
 
-const DISCIPLINES = [
-  { key: "eval_chant",    label: "Chant",                icon: "🎤" },
-  { key: "eval_danse",    label: "Danse",                icon: "💃" },
-  { key: "eval_theatre",  label: "Théâtre & Impro",      icon: "🎭" },
-  { key: "eval_ecriture", label: "Écriture & Compo",     icon: "✍️" },
-  { key: "eval_scenique", label: "Expression scénique",  icon: "🌟" },
-  { key: "eval_studio",   label: "Studio",               icon: "🎵" },
-];
-
-const EVAL_LABELS: Record<string, string[]> = {
-  eval_chant:    ["Dans ma douche", "J'apprends seul·e", "Cours depuis peu", "Scène associative", "Concerts & projets"],
-  eval_danse:    ["Jamais pratiqué", "J'explore", "Cours réguliers", "Spectacles", "Formations pro"],
-  eval_theatre:  ["Jamais monté", "Timide sur scène", "Impro & ateliers", "Pièces & rôles", "Formations & planches"],
-  eval_ecriture: ["Je n'écris pas", "Quelques textes", "Compositions perso", "Projets aboutis", "Publications & scènes"],
-  eval_scenique: ["Inconnu pour moi", "Je découvre", "Je travaille ça", "À l'aise sur scène", "Présence affirmée"],
-  eval_studio:   ["Jamais enregistré", "Enregistrements maison", "Sessions studio", "Productions perso", "Projets professionnels"],
-};
+interface Evaluation { cle: string; label: string; valeur: number; niveau: string }
 
 // ─── UTILS ────────────────────────────────────────────────────────────────────
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -89,70 +64,53 @@ function TextBlock({ label, content }: { label: string; content: string }) {
   );
 }
 
-// ── STATUT CONFIG ─────────────────────────────────────────────────────────────
-function statutConfig(statut: string) {
-  switch (statut) {
-    case "en_attente":          return { label: "En attente",       bg: "rgba(185,151,83,0.1)", color: "rgb(185,151,83)",  icon: <Clock size={14} /> };
-    case "info_complementaire": return { label: "Info demandée",    bg: "rgba(139,92,246,0.1)", color: "rgb(139,92,246)",  icon: <AlertCircle size={14} /> };
-    case "validee":
-    case "liste_attente":       return { label: "Liste d'attente",  bg: "rgba(59,130,246,0.08)",color: "rgb(59,130,246)",  icon: <Hourglass size={14} /> };
-    case "place_proposee":      return { label: "Place proposée",   bg: "rgba(16,185,129,0.1)", color: "rgb(16,185,129)",  icon: <Send size={14} /> };
-    case "inscrit":             return { label: "Inscrit ✓",        bg: "rgba(22,92,71,0.15)",  color: "rgb(22,92,71)",    icon: <CheckCircle2 size={14} /> };
-    case "refusee":             return { label: "Refusée",          bg: "rgba(220,38,38,0.08)", color: "rgb(220,38,38)",   icon: <XCircle size={14} /> };
-    case "expiree":
-    case "sans_reponse":        return { label: "Sans réponse",     bg: "rgba(0,0,0,0.05)",     color: "rgba(0,0,0,0.4)",  icon: <Clock size={14} /> };
-    default: return { label: statut, bg: "rgba(0,0,0,0.05)", color: "rgba(0,0,0,0.5)", icon: null };
-  }
-}
-
 // ── ACTIONS ───────────────────────────────────────────────────────────────────
-function getActions(statut: string) {
+interface Action { id: string; label: string; style: "primary" | "secondary" | "ghost" | "danger" }
+
+const ECRIRE: Action = { id: "email", label: "Envoyer un mail", style: "ghost" };
+const ATTENTE: Action = { id: "liste_attente", label: "Mettre en liste d'attente", style: "secondary" };
+const REFUSER: Action = { id: "refuser", label: "Refuser", style: "danger" };
+
+function getActions(statut: string): Action[] {
   switch (statut) {
     case "en_attente":
     case "info_complementaire":
-      return [
-        { id: "acceptable",    label: "Acceptable",                  style: "primary",   icon: "check"     },
-        { id: "email",         label: "Demander une info",           style: "ghost",     icon: "mail"      },
-        { id: "refuser",       label: "Refuser",                     style: "danger",    icon: "x"         },
-      ];
+      return [{ id: "accepter", label: "Accepter", style: "primary" }, { ...ECRIRE, label: "Demander une info" }, ATTENTE, REFUSER];
     case "validee":
-      return [
-        { id: "email",         label: "Envoyer un email",            style: "ghost",     icon: "mail"      },
-        { id: "refuser",       label: "Refuser",                     style: "danger",    icon: "x"         },
-      ];
+      return [ECRIRE, ATTENTE, REFUSER];
     case "liste_attente":
-      return [
-        { id: "email",         label: "Envoyer un email",            style: "ghost",     icon: "mail"      },
-        { id: "refuser",       label: "Refuser",                     style: "danger",    icon: "x"         },
-      ];
+      return [{ id: "accepter", label: "Accepter", style: "primary" }, ECRIRE, REFUSER];
     case "place_proposee":
-      return [
-        { id: "email",         label: "Relancer par email",          style: "ghost",     icon: "mail"      },
-        { id: "liste_attente", label: "Remettre en liste d'attente", style: "secondary", icon: "hourglass" },
-      ];
+      return [{ ...ECRIRE, label: "Relancer par mail" }, ATTENTE];
     case "expiree":
     case "sans_reponse":
-      return [
-        { id: "liste_attente", label: "Remettre en liste d'attente", style: "secondary", icon: "hourglass" },
-        { id: "refuser",       label: "Clôturer définitivement",     style: "danger",    icon: "x"         },
-      ];
+      return [ATTENTE, { ...REFUSER, label: "Clôturer définitivement" }];
     case "refusee":
-      return [
-        { id: "acceptable",    label: "Reconsidérer",                style: "secondary", icon: "check"     },
-      ];
+      return [{ id: "accepter", label: "Reconsidérer et accepter", style: "secondary" }];
+    // Dossier pas encore envoyé, ou élève qui a déjà payé : on peut seulement écrire
+    case "dossier_incomplet":
+    case "place_reservee":
+    case "groupe_confirme":
     case "inscrit":
-      return [];
+      return [ECRIRE];
     default:
       return [];
   }
 }
 
+/** Ces actions envoient tout de suite un mail à la famille : on demande confirmation */
+const CONFIRMATIONS: Record<string, (prenom: string) => string> = {
+  accepter: (p) => `Accepter la candidature de ${p} ? La famille reçoit un mail avec le prix et l'acompte à payer. Ajoute les réductions avant, pour qu'elles y figurent.`,
+  liste_attente: (p) => `Mettre ${p} en liste d'attente ? La famille reçoit un mail.`,
+  refuser: (p) => `Refuser la candidature de ${p} ? La famille reçoit un mail.`,
+};
+
 // ── MODALE EMAIL ──────────────────────────────────────────────────────────────
-function EmailModal({ candidature, onClose, onSent }: {
-  candidature: any; onClose: () => void;
+function EmailModal({ candidature, parcoursNom, onClose, onSent }: {
+  candidature: any; parcoursNom: string; onClose: () => void;
   onSent: (objet: string, contenu: string) => void;
 }) {
-  const [objet, setObjet]     = useState(`Votre candidature Crea'Star — ${PARCOURS_LABELS[candidature.parcours] ?? candidature.parcours}`);
+  const [objet, setObjet]     = useState(`Crea'Star — ta candidature ${parcoursNom}`);
   const [contenu, setContenu] = useState(`Bonjour ${candidature.prenom},\n\n`);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState("");
@@ -205,7 +163,7 @@ function EmailModal({ candidature, onClose, onSent }: {
               className="w-full px-4 py-3 rounded-[12px] text-sm outline-none resize-none"
               style={{ background: "rgb(248,250,248)", border: "1px solid rgba(0,0,0,0.08)", color: "black", fontFamily: "inherit", lineHeight: "1.7" }} />
             <p className="text-[10px] mt-1" style={{ color: "rgba(0,0,0,0.35)" }}>
-              Le candidat pourra répondre via info@creastar.be · Le statut passera à "Info demandée"
+              La famille peut répondre directement au mail.{["en_attente", "info_complementaire"].includes(candidature.statut) ? " Le statut passera à « Info demandée »." : " Le statut ne change pas."}
             </p>
           </div>
         </div>
@@ -224,155 +182,46 @@ function EmailModal({ candidature, onClose, onSent }: {
   );
 }
 
-interface GroupeAssigne {
-  id: string;
-  nom: string;
-  jour_semaine?: string | null;
-  heure_debut?: string | null;
-  heure_fin?: string | null;
-  places_max: number;
-  placesOccupees: number;
-}
+/** Où en est l'élève côté groupe : attribué, demandé, ou à placer */
+function BandeauGroupe({ statut, groupe, demandes }: { statut: string; groupe: GroupeFiche | null; demandes: string[] }) {
+  if (!groupe && demandes.length === 0) return null;
+  const aPlacer = !groupe && ["validee", "place_reservee"].includes(statut);
+  const pct = groupe ? Math.min(100, Math.round((groupe.occupees / Math.max(1, groupe.places)) * 100)) : 0;
 
-function BandeauGroupe({
-  statut,
-  groupe,
-}: {
-  statut: string;
-  groupe: GroupeAssigne | null;
-}) {
-  function formatHeure(h?: string | null) {
-    if (!h) return "";
-    return h.slice(0, 5);
-  }
- 
-  // Pas de groupe assigné — candidature acceptable en attente d'assignation
-  if (!groupe && statut === "validee") {
-    return (
-      <div className="flex items-center gap-3 rounded-[14px] px-4 py-3"
-        style={{ background: "rgba(22,92,71,0.06)", border: "1px solid rgba(22,92,71,0.12)" }}>
-        <span className="text-base">🎯</span>
-        <p className="text-xs leading-5" style={{ color: "rgb(22,92,71)" }}>
-          Candidature acceptable — assigne une place dans le{" "}
-          <a href="/plateforme/direction/groupes"
-            className="font-bold underline underline-offset-2">
-            module Groupes →
-          </a>
+  return (
+    <div className="rounded-[16px] bg-white px-4 py-3.5" style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
+      <div className="flex items-center justify-between gap-6">
+        <p className="text-xs font-semibold" style={{ color: "rgba(0,0,0,0.45)" }}>
+          {groupe ? (["groupe_confirme", "inscrit"].includes(statut) ? "Groupe confirmé" : "Groupe attribué") : demandes.length > 1 ? "Groupes demandés" : "Groupe demandé"}
         </p>
+        {(groupe || aPlacer) && (
+          <Link href="/plateforme/direction/groupes" className="text-xs font-semibold hover:underline" style={{ color: "rgb(22,92,71)" }}>
+            {aPlacer ? "Placer dans un groupe" : "Voir les groupes"}
+          </Link>
+        )}
       </div>
-    );
-  }
- 
-  // Groupe assigné — affichage dynamique selon statut
-  if (groupe) {
-    const libres = groupe.places_max - groupe.placesOccupees;
-    const pct = Math.round((groupe.placesOccupees / groupe.places_max) * 100);
-    const aPlanning = groupe.jour_semaine && groupe.heure_debut;
- 
-    const config = {
-      place_proposee: {
-        bg: "rgba(185,151,83,0.08)",
-        border: "rgba(185,151,83,0.25)",
-        color: "rgb(146,95,14)",
-        dot: "rgb(186,117,23)",
-        label: "Place proposée — en attente de confirmation",
-        icon: "⏳",
-      },
-      inscrit: {
-        bg: "rgba(22,92,71,0.07)",
-        border: "rgba(22,92,71,0.18)",
-        color: "rgb(22,92,71)",
-        dot: "rgb(99,153,34)",
-        label: "Inscrit confirmé",
-        icon: "✓",
-      },
-      default: {
-        bg: "rgba(24,95,165,0.06)",
-        border: "rgba(24,95,165,0.18)",
-        color: "rgb(24,95,165)",
-        dot: "rgb(24,95,165)",
-        label: "Assigné — proposition non envoyée",
-        icon: "👥",
-      },
-    };
- 
-    const c = config[statut as keyof typeof config] ?? config.default;
- 
-    return (
-      <div
-        className="rounded-[14px] px-4 py-3"
-        style={{ background: c.bg, border: `1px solid ${c.border}` }}
-      >
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <div style={{
-              width: 7, height: 7, borderRadius: "50%",
-              background: c.dot, flexShrink: 0,
-            }} />
-            <span className="text-xs font-semibold" style={{ color: c.color }}>
-              {c.icon} {c.label}
-            </span>
-          </div>
-          <a
-            href="/plateforme/direction/groupes"
-            className="text-[10px] font-semibold underline underline-offset-2 opacity-60 hover:opacity-100 transition-opacity"
-            style={{ color: c.color }}
-          >
-            Voir les groupes →
-          </a>
-        </div>
- 
-        {/* Infos groupe */}
-        <div className="mt-2.5 flex items-center gap-4 flex-wrap">
-          <span className="text-xs font-semibold" style={{ color: c.color }}>
-            {groupe.nom}
-          </span>
- 
-          {aPlanning && (
-            <span className="text-xs" style={{ color: c.color, opacity: 0.75 }}>
-              {groupe.jour_semaine} · {formatHeure(groupe.heure_debut)}–{formatHeure(groupe.heure_fin)}
-            </span>
-          )}
- 
-          {/* Barre de remplissage */}
-          <div className="flex items-center gap-2 ml-auto">
-            <div style={{
-              width: 64, height: 4, borderRadius: 100,
-              background: "rgba(0,0,0,0.08)", overflow: "hidden",
-            }}>
-              <div style={{
-                height: "100%",
-                width: `${pct}%`,
-                borderRadius: 100,
-                background: pct >= 100 ? "rgb(220,38,38)" : pct > 80 ? "rgb(186,117,23)" : c.dot,
-                transition: "width 0.3s",
-              }} />
+      {groupe ? (
+        <>
+          <p className="mt-1 text-sm font-semibold text-black">{groupe.nom}</p>
+          <div className="mt-2 flex items-center gap-2.5">
+            <div className="h-1.5 w-28 overflow-hidden rounded-full" style={{ background: "rgba(0,0,0,0.07)" }}>
+              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 100 ? "rgb(200,40,40)" : "rgb(22,92,71)" }} />
             </div>
-            <span className="text-[10px] font-semibold" style={{ color: c.color, opacity: 0.7 }}>
-              {groupe.placesOccupees}/{groupe.places_max}
-            </span>
+            <span className="text-xs" style={{ color: "rgba(0,0,0,0.5)" }}>{groupe.occupees} sur {groupe.places} places</span>
           </div>
-        </div>
-      </div>
-    );
-  }
- 
-  // Inscrit sans groupe (ne devrait pas arriver, mais garde-fou)
-  if (statut === "inscrit") {
-    return (
-      <div className="flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold"
-        style={{ background: "rgba(22,92,71,0.08)", color: "rgb(22,92,71)" }}>
-        ✓ Élève inscrit — aucune action requise
-      </div>
-    );
-  }
- 
-  return null;
+        </>
+      ) : (
+        <ul className="mt-1 space-y-0.5">
+          {demandes.map((d) => <li key={d} className="text-sm font-medium text-black">{d}</li>)}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 // ── COMPOSANT PRINCIPAL ───────────────────────────────────────────────────────
 export default function CandidatureDetailClient({
-  candidature, hasAccount, rang, totalParcours, notesDiri, groupeAssigne,
+  candidature, hasAccount, rang, totalParcours, notesDiri, parcoursNom, groupe, groupesDemandes, options, evaluations,
   currentUserPrenom, currentUserNom,
 }: {
   candidature: any;
@@ -380,7 +229,11 @@ export default function CandidatureDetailClient({
   rang: number;
   totalParcours: number;
   notesDiri: NoteDiri[];
-  groupeAssigne: GroupeAssigne | null;
+  parcoursNom: string;
+  groupe: GroupeFiche | null;
+  groupesDemandes: string[];
+  options: string[];
+  evaluations: Evaluation[];
   currentUserPrenom: string;
   currentUserNom: string;
 }) {
@@ -389,7 +242,7 @@ export default function CandidatureDetailClient({
   const [showEmailModal, setShowEmailModal]  = useState(false);
   const [notes, setNotes]                   = useState("");
   const [notesSaved, setNotesSaved]         = useState(false);
-  const [currentStatut, setCurrentStatut]   = useState(candidature.statut as Statut);
+  const [currentStatut, setCurrentStatut]   = useState<string>(candidature.statut);
   const [localNotesDiri, setLocalNotesDiri] = useState<NoteDiri[]>(notesDiri);
   const [expandedEmails, setExpandedEmails] = useState<Set<string>>(new Set());
   const [toast, setToast]                   = useState<{ msg: string; type: "success" | "error" } | null>(null);
@@ -408,14 +261,14 @@ export default function CandidatureDetailClient({
   };
 
   const doAction = async (actionId: string) => {
+    const question = CONFIRMATIONS[actionId]?.(candidature.prenom);
+    if (question && !confirm(question)) return;
     setLoading(actionId);
     try {
-      const apiAction = actionId === "acceptable" ? "accepter" : actionId;
-
       const res = await fetch(`/api/direction/candidatures/${candidature.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: apiAction }),
+        body: JSON.stringify({ action: actionId }),
       });
 
       // ← Sécurisation du parsing JSON
@@ -429,22 +282,22 @@ export default function CandidatureDetailClient({
 
       if (!res.ok) throw new Error(data.error ?? `Erreur ${res.status}`);
 
-      const newStatuts: Record<string, Statut> = {
+      const newStatuts: Record<string, string> = {
         accepter:      "validee",
         liste_attente: "liste_attente",
         refuser:       "refusee",
       };
-      if (newStatuts[apiAction]) setCurrentStatut(newStatuts[apiAction]);
+      if (newStatuts[actionId]) setCurrentStatut(newStatuts[actionId]);
 
       const actionLabels: Record<string, string> = {
-        accepter:      `✅ Candidature marquée acceptable par ${currentUserPrenom} ${currentUserNom}`,
+        accepter:      `✅ Candidature acceptée par ${currentUserPrenom} ${currentUserNom}`,
         liste_attente: `🕐 Mis en liste d'attente par ${currentUserPrenom} ${currentUserNom}`,
         refuser:       `❌ Candidature refusée par ${currentUserPrenom} ${currentUserNom}`,
       };
-      if (actionLabels[apiAction]) {
+      if (actionLabels[actionId]) {
         setLocalNotesDiri(prev => [...prev, {
           id: crypto.randomUUID(),
-          contenu: actionLabels[apiAction],
+          contenu: actionLabels[actionId],
           type: "action" as NoteType,
           created_at: new Date().toISOString(),
           auteur_prenom: currentUserPrenom,
@@ -453,11 +306,11 @@ export default function CandidatureDetailClient({
       }
 
       const msgs: Record<string, string> = {
-        accepter:      "Candidature acceptable · Email envoyé ✓",
-        liste_attente: "Mis en liste d'attente · Email envoyé ✓",
-        refuser:       "Candidature refusée · Email envoyé ✓",
+        accepter:      "Candidature acceptée, mail envoyé",
+        liste_attente: "Mis en liste d'attente, mail envoyé",
+        refuser:       "Candidature refusée, mail envoyé",
       };
-      showToast(msgs[apiAction] ?? "Action effectuée");
+      showToast(msgs[actionId] ?? "Action effectuée");
       router.refresh();
     } catch (e: any) {
       showToast(e.message, "error");
@@ -499,7 +352,7 @@ export default function CandidatureDetailClient({
     finally { setLoading(null); }
   };
 
-  const st = statutConfig(currentStatut);
+  const st = styleStatut(currentStatut);
   const actions = getActions(currentStatut);
   const dateArrivee = new Date(candidature.created_at);
   const jours = Math.floor((Date.now() - dateArrivee.getTime()) / (1000 * 60 * 60 * 24));
@@ -519,9 +372,11 @@ export default function CandidatureDetailClient({
       {showEmailModal && (
         <EmailModal
           candidature={candidature}
+          parcoursNom={parcoursNom}
           onClose={() => setShowEmailModal(false)}
           onSent={(objet, contenu) => {
-            setCurrentStatut("info_complementaire");
+            // Même règle que le serveur : le statut ne change que pendant l'examen du dossier
+            if (["en_attente", "info_complementaire"].includes(currentStatut)) setCurrentStatut("info_complementaire");
             setLocalNotesDiri(prev => [...prev,
               {
                 id: crypto.randomUUID(),
@@ -533,14 +388,14 @@ export default function CandidatureDetailClient({
               },
               {
                 id: crypto.randomUUID(),
-                contenu: `📬 Demande d'info envoyée par ${currentUserPrenom} ${currentUserNom}`,
+                contenu: `📬 Mail envoyé par ${currentUserPrenom} ${currentUserNom}`,
                 type: "action" as NoteType,
                 created_at: new Date().toISOString(),
                 auteur_prenom: currentUserPrenom,
                 auteur_nom: currentUserNom,
               }
             ]);
-            showToast("Email envoyé · Statut mis à jour");
+            showToast("Mail envoyé");
             router.refresh();
           }}
         />
@@ -558,11 +413,11 @@ export default function CandidatureDetailClient({
           <div>
             <div className="flex items-center gap-3 mb-2 flex-wrap">
               <span className="text-[9px] font-bold uppercase tracking-[0.3em]" style={{ color: "rgb(185,151,83)" }}>
-                #{String(rang).padStart(2, "0")} sur {totalParcours} · {PARCOURS_LABELS[candidature.parcours] ?? candidature.parcours}
+                #{String(rang).padStart(2, "0")} sur {totalParcours} · {parcoursNom}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold"
-                style={{ background: st.bg, color: st.color }}>
-                {st.icon} {st.label}
+                style={{ background: st.fond, color: st.couleur }}>
+                {st.label}
               </span>
               {hasAccount && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold"
@@ -621,7 +476,7 @@ export default function CandidatureDetailClient({
               </div>
             )}
 
-            <BandeauGroupe statut={currentStatut} groupe={groupeAssigne} />
+            <BandeauGroupe statut={currentStatut} groupe={groupe} demandes={groupesDemandes} />
 
           </div>
         </div>
@@ -635,53 +490,43 @@ export default function CandidatureDetailClient({
 
           <Card title="Informations personnelles">
             <div className="grid grid-cols-2 gap-4">
-              <InfoField icon={<User size={13} />}  label="Âge"              value={`${candidature.age} ans`} />
+              <InfoField icon={<User size={13} />}  label="Âge"              value={candidature.age ? `${candidature.age} ans` : "—"} />
               <InfoField icon={<Mail size={13} />}  label="Email"            value={candidature.email} />
               {candidature.telephone && <InfoField icon={<Phone size={13} />}  label="Téléphone" value={candidature.telephone} />}
               {candidature.ville     && <InfoField icon={<MapPin size={13} />} label="Ville"     value={candidature.ville} />}
-              <InfoField icon={<Music size={13} />} label="Parcours demandé" value={PARCOURS_LABELS[candidature.parcours] ?? candidature.parcours} />
+              <InfoField icon={<Music size={13} />} label="Parcours demandé" value={parcoursNom} />
+              {options.length > 0 && <InfoField icon={<Music size={13} />} label="Options" value={options.join(", ")} />}
             </div>
           </Card>
 
           <BlocInscription candidature={candidature} />
           
-          <Card title="Motivations & projet">
+          {(candidature.pourquoi || candidature.projet || candidature.esprit_creastar) && <Card title="Motivations & projet">
             <div className="space-y-5">
               {candidature.pourquoi        && <TextBlock label="Pourquoi Crea'Star ?"         content={candidature.pourquoi} />}
               {candidature.projet          && <TextBlock label="Projet artistique"             content={candidature.projet} />}
               {candidature.esprit_creastar && <TextBlock label="Ce que Crea'Star représente"  content={candidature.esprit_creastar} />}
             </div>
-          </Card>
+          </Card>}
 
-          {DISCIPLINES.some(d => candidature[d.key] != null) && (
-            <Card title="Auto-évaluation artistique">
-              <p className="text-[11px] mb-4" style={{ color: "rgba(0,0,0,0.4)" }}>
-                Évaluation renseignée par le candidat lors de sa candidature.
+          {evaluations.length > 0 && (
+            <Card title="Auto-évaluation">
+              <p className="text-xs mb-4" style={{ color: "rgba(0,0,0,0.45)" }}>
+                Niveau que la personne s&apos;est donné, de 1 à 5.
               </p>
-              <div className="space-y-4">
-                {DISCIPLINES.map(d => candidature[d.key] != null ? (
-                  <div key={d.key} className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 w-40 flex-shrink-0">
-                      <span className="text-base">{d.icon}</span>
-                      <span className="text-xs font-medium" style={{ color: "rgba(0,0,0,0.6)" }}>{d.label}</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(0,0,0,0.08)" }}>
-                          <div className="h-full rounded-full" style={{
-                            width: `${(candidature[d.key] / 5) * 100}%`,
-                            background: candidature[d.key] >= 4 ? "rgb(22,92,71)" : candidature[d.key] >= 3 ? "rgb(185,151,83)" : "rgb(220,38,38)",
-                          }} />
-                        </div>
-                        <span className="text-[10px] font-semibold w-6 flex-shrink-0" style={{ color: "rgba(0,0,0,0.4)" }}>{candidature[d.key]}/5</span>
-                        <span className="text-[11px] italic min-w-[140px] flex-shrink-0" style={{ color: "rgba(0,0,0,0.45)" }}>
-                          {EVAL_LABELS[d.key]?.[candidature[d.key] - 1] ?? ""}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ) : null)}
-              </div>
+              <ul className="space-y-3.5">
+                {evaluations.map((e) => (
+                  <li key={e.cle} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[170px_110px_1fr]">
+                    <span className="text-sm font-medium text-black">{e.label}</span>
+                    <span className="flex gap-1" role="img" aria-label={`${e.valeur} sur 5`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <span key={n} className="h-1.5 flex-1 rounded-full" style={{ background: n <= e.valeur ? "rgb(22,92,71)" : "rgba(0,0,0,0.08)" }} />
+                      ))}
+                    </span>
+                    <span className="text-xs" style={{ color: "rgba(0,0,0,0.55)" }}>{e.niveau}</span>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
 

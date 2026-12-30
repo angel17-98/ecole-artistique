@@ -18,21 +18,13 @@
 // (table notes_direction). Les mails ne font jamais échouer l'action.
 
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { createClient } from "@/lib/plateforme/supabase/server";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { nomDuParcours } from "@/lib/catalogue-serveur";
-import { recapCandidature, recapHtml } from "@/lib/acompte";
-import { euros } from "@/lib/tarifs";
-
-// Créé à la première utilisation (sinon le build échoue sans la variable)
-let _resend: Resend | null = null;
-const resend = () => (_resend ??= new Resend(process.env.RESEND_API_KEY));
+import { recapCandidature, recapInfos } from "@/lib/acompte";
+import { envoyerMail, esc, essayerMail, fort, p, siteUrl, type Mail } from "@/lib/mails";
 
 const erreur = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "https://creastar.be";
 
 async function checkDirection() {
   const supabase = await createClient();
@@ -59,31 +51,10 @@ async function emailFamille(c: any): Promise<string | null> {
   return data?.user?.email ?? null;
 }
 
-async function envoyerMail(c: any, sujet: string, titre: string, corpsHtml: string, bouton?: { label: string; href: string }) {
-  try {
-    const to = await emailFamille(c);
-    if (!to) return;
-    await resend().emails.send({
-      from: process.env.RESEND_FROM_EMAIL!,
-      to,
-      replyTo: process.env.RESEND_TO_EMAIL,
-      subject: sujet,
-      html: `
-        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#111;">
-          <div style="background:rgb(22,92,71);padding:26px 30px;border-radius:16px 16px 0 0;">
-            <p style="color:rgba(255,255,255,0.6);font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">Crea'Star</p>
-            <h1 style="color:white;font-size:21px;margin:0;font-weight:600;">${esc(titre)}</h1>
-          </div>
-          <div style="background:#f9f8f5;padding:26px 30px;border-radius:0 0 16px 16px;border:1px solid rgba(0,0,0,0.06);">
-            <div style="font-size:15px;line-height:1.7;margin:0 0 20px;">${corpsHtml}</div>
-            ${bouton ? `<a href="${bouton.href}" style="display:inline-block;background:rgb(22,92,71);color:white;padding:11px 22px;border-radius:100px;text-decoration:none;font-size:13px;font-weight:600;">${esc(bouton.label)}</a>` : ""}
-            <p style="font-size:13px;color:rgba(0,0,0,0.45);margin:24px 0 0;">L'équipe Crea'Star</p>
-          </div>
-        </div>`,
-    });
-  } catch (e) {
-    console.error("Mail candidature error:", e);
-  }
+/** Mail à la famille. Un échec est noté dans les journaux, il ne bloque pas l'action. */
+async function prevenir(c: any, mail: Omit<Mail, "a">) {
+  const to = await emailFamille(c);
+  if (to) await essayerMail({ a: to, ...mail });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -120,18 +91,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         // ajoute les remises AVANT d'accepter pour qu'elles figurent dans le mail
         // (la carte du compte élève, elle, est toujours à jour).
         const recap = await recapCandidature(c);
-        await envoyerMail(
-          c,
-          `Crea'Star — la candidature de ${c.prenom} est acceptée !`,
-          `Bienvenue, ${c.prenom} !`,
-          `<p style="margin:0 0 12px;">Bonne nouvelle : la candidature de <strong>${esc(c.prenom)}</strong> pour le parcours
-           <strong style="color:rgb(22,92,71);">${esc(parcours)}</strong> est acceptée.</p>
-           <p style="margin:0 0 12px;">Prochaine étape : l'<strong>acompte</strong>${recap ? ` de <strong>${euros(recap.acompte)}</strong>` : ""},
-           qui réserve la place. Il est déduit du total de l'année.</p>
-           ${recap ? recapHtml(recap, euros) : ""}
-           <p style="margin:0;">Tu le paies en ligne (Bancontact) depuis ton espace, en un clic.</p>`,
-          { label: "Payer l'acompte", href: `${siteUrl()}/plateforme/dashboard` },
-        );
+        await prevenir(c, {
+          sujet: `Crea'Star — la candidature de ${c.prenom} est acceptée !`,
+          surtitre: parcours,
+          titre: `Bienvenue, ${c.prenom} !`,
+          apercu: "La candidature est acceptée. Prochaine étape : réserver la place.",
+          corps: p(`Bonne nouvelle : la candidature de <strong>${esc(c.prenom)}</strong> pour le parcours ${fort(esc(parcours))} est acceptée.`)
+            + p("Prochaine étape : l'acompte, qui réserve la place. Il est déduit du total de l'année."),
+          infos: recap ? recapInfos(recap) : undefined,
+          bouton: { label: "Payer l'acompte", href: `${siteUrl()}/plateforme/dashboard` },
+          note: "Tu paies en ligne par Bancontact, depuis ton espace.",
+        });
         break;
       }
 
@@ -139,14 +109,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       case "liste_attente": {
         await majStatut({ statut: "liste_attente", groupe_inscription_id: null, place_proposee_at: null, place_expire_at: null });
         await noter(id, direction.id, `🕐 Mis en liste d'attente par ${qui}`);
-        await envoyerMail(
-          c,
-          `Crea'Star — ${c.prenom} est sur liste d'attente`,
-          "Sur liste d'attente",
-          `<p style="margin:0;">Le dossier de <strong>${esc(c.prenom)}</strong> pour le parcours <strong>${esc(parcours)}</strong>
-           est retenu, mais le groupe est complet pour l'instant. On te prévient par mail dès qu'une place se libère.</p>`,
-          espace,
-        );
+        await prevenir(c, {
+          sujet: `Crea'Star — ${c.prenom} est sur liste d'attente`,
+          surtitre: parcours,
+          titre: "Sur liste d'attente",
+          apercu: "Le dossier est retenu, mais le groupe est complet pour l'instant.",
+          corps: p(`Le dossier de <strong>${esc(c.prenom)}</strong> est retenu, mais le groupe est complet pour l'instant.`)
+            + p("On te prévient par mail dès qu'une place se libère. Tu n'as rien à faire d'ici là."),
+          bouton: espace,
+        });
         break;
       }
 
@@ -154,14 +125,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       case "refuser": {
         await majStatut({ statut: "refusee", groupe_inscription_id: null, place_proposee_at: null, place_expire_at: null });
         await noter(id, direction.id, `❌ Candidature refusée par ${qui}`);
-        await envoyerMail(
-          c,
-          `Crea'Star — ta candidature pour le parcours ${parcours}`,
-          "Merci pour ta candidature",
-          `<p style="margin:0 0 12px;">Merci pour l'intérêt porté au parcours <strong>${esc(parcours)}</strong>.
-           Après lecture attentive du dossier de <strong>${esc(c.prenom)}</strong>, nous ne pouvons pas lui proposer de place cette année.</p>
-           <p style="margin:0;">Nos stages, workshops et cours individuels restent ouverts : on serait ravis de t'y retrouver.</p>`,
-        );
+        await prevenir(c, {
+          sujet: `Crea'Star — ta candidature pour le parcours ${parcours}`,
+          surtitre: parcours,
+          titre: "Merci pour ta candidature",
+          corps: p(`Merci pour le temps et l'envie que tu as mis dans ce dossier. Après l'avoir lu avec attention, nous ne pouvons pas proposer de place à <strong>${esc(c.prenom)}</strong> dans ce parcours cette année.`)
+            + p("Nos stages, workshops et cours individuels restent ouverts : on serait ravis de t'y retrouver."),
+          bouton: { label: "Voir les stages et workshops", href: `${siteUrl()}/stages` },
+        });
         break;
       }
 
@@ -173,12 +144,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const to = await emailFamille(c);
         if (!to) return erreur("Aucune adresse mail pour cette candidature");
         try {
-          await resend().emails.send({
-            from: process.env.RESEND_FROM_EMAIL!,
-            to,
-            replyTo: process.env.RESEND_TO_EMAIL,
-            subject: objet,
-            text: contenu,
+          await envoyerMail({
+            a: to,
+            sujet: objet,
+            surtitre: parcours,
+            // « Crea'Star — ta candidature » → « Ta candidature » (le logo est déjà au-dessus)
+            titre: objet.replace(/^crea['’]star\s*[—–:-]\s*/i, "").replace(/^./, (x: string) => x.toUpperCase()),
+            corps: contenu.split(/\n{2,}/).map((x: string) => p(esc(x).replace(/\n/g, "<br>"))).join(""),
           });
         } catch (e) {
           console.error("Mail info complémentaire error:", e);
@@ -247,16 +219,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const limite = new Date(maintenant.getTime() + jours * 24 * 60 * 60 * 1000);
         await majStatut({ statut: "place_proposee", place_proposee_at: maintenant.toISOString(), place_expire_at: limite.toISOString() });
         await noter(id, direction.id, `🎟️ Place proposée par ${qui} · réponse attendue avant le ${limite.toLocaleDateString("fr-BE")}`);
-        await envoyerMail(
-          c,
-          `Crea'Star — une place pour ${c.prenom} dans le parcours ${parcours}`,
-          "Une place t'attend !",
-          `<p style="margin:0 0 12px;">Une place est disponible pour <strong>${esc(c.prenom)}</strong> dans le parcours
-           <strong style="color:rgb(22,92,71);">${esc(parcours)}</strong>.</p>
-           <p style="margin:0;">Réponds à ce mail avant le <strong>${limite.toLocaleDateString("fr-BE", { day: "numeric", month: "long" })}</strong>
-           pour la garder. Passé ce délai, elle sera proposée à la personne suivante.</p>`,
-          espace,
-        );
+        const limiteTexte = limite.toLocaleDateString("fr-BE", { day: "numeric", month: "long", timeZone: "Europe/Brussels" });
+        await prevenir(c, {
+          sujet: `Crea'Star — une place pour ${c.prenom} dans le parcours ${parcours}`,
+          surtitre: parcours,
+          titre: "Une place t'attend !",
+          apercu: `Réponds avant le ${limiteTexte} pour la garder.`,
+          corps: p(`Une place est disponible pour <strong>${esc(c.prenom)}</strong>.`)
+            + p(`Réponds à ce mail avant le <strong>${limiteTexte}</strong> pour la garder. Passé ce délai, elle sera proposée à la personne suivante.`),
+          bouton: espace,
+        });
         break;
       }
 

@@ -8,10 +8,11 @@
 // viennent de la fiche du parcours (Direction → Parcours & groupes). Un parcours
 // sans auto-évaluation ou sans vidéo a un dossier plus court.
 
-import { EVALS_PAR_PARCOURS, estParcoursAnnuel, type EvalKey } from "@/lib/grille";
+import { EVALS_PAR_PARCOURS, estParcoursAnnuel } from "@/lib/grille";
+import { CRITERES_BASE, type Critere } from "@/lib/catalogue";
 
 /** Ce que la fiche du parcours demande dans le dossier */
-export interface ReglesDossier { evaluations: string[]; video_requise: boolean }
+export interface ReglesDossier { criteres: Critere[]; video_requise: boolean }
 
 export const STATUT_DOSSIER_INCOMPLET = "dossier_incomplet";
 
@@ -23,15 +24,6 @@ export const VIDEO_MAX = 200 * 1024 * 1024;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/avi", "video/x-msvideo"];
 export const JUSTIF_MAX = 10 * 1024 * 1024;
 export const JUSTIF_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-
-export const DISCIPLINES: { id: EvalKey; name: string; levels: string[] }[] = [
-  { id: "eval_chant",    name: "Chant",                   levels: ["Dans ma douche", "J'apprends seul·e", "Cours depuis peu", "Scène associative", "Concerts & projets"] },
-  { id: "eval_danse",    name: "Danse",                   levels: ["Jamais pratiqué", "J'explore", "Cours réguliers", "Spectacles", "Formations pro"] },
-  { id: "eval_theatre",  name: "Théâtre & Impro",         levels: ["Jamais monté", "Timide sur scène", "Impro & ateliers", "Pièces & rôles", "Formations & planches"] },
-  { id: "eval_ecriture", name: "Écriture & Composition",  levels: ["Je n'écris pas", "Quelques textes", "Compositions perso", "Projets aboutis", "Publications & scènes"] },
-  { id: "eval_scenique", name: "Expression scénique",     levels: ["Inconnu pour moi", "Je découvre", "Je travaille ça", "À l'aise sur scène", "Présence affirmée"] },
-  { id: "eval_studio",   name: "Studio d'enregistrement", levels: ["Jamais enregistré", "Enregistrements maison", "Sessions studio", "Productions perso", "Projets professionnels"] },
-];
 
 export type SectionDossier = "motivation" | "niveau" | "video" | "infos";
 
@@ -54,6 +46,8 @@ export interface DonneesDossier {
   eval_ecriture: number | null;
   eval_scenique: number | null;
   eval_studio: number | null;
+  /** Réponses par critère (30/12/2026). Vide pour les anciens dossiers : voir valeurEval. */
+  evals?: Record<string, number> | null;
   video_url: string | null;
   video_link: string | null;
   droit_image: boolean | null;
@@ -66,30 +60,34 @@ export interface DonneesDossier {
 export function sectionsDuDossier(regles?: ReglesDossier | null) {
   if (!regles) return SECTIONS;
   return SECTIONS.filter((s) =>
-    s.id === "niveau" ? DISCIPLINES.some((d) => regles.evaluations.includes(d.id))
+    s.id === "niveau" ? regles.criteres.length > 0
     : s.id === "video" ? regles.video_requise
     : true);
 }
 
 export const COLONNES_DOSSIER =
-  "parcours, pourquoi, projet, esprit_creastar, eval_chant, eval_danse, eval_theatre, eval_ecriture, eval_scenique, eval_studio, video_url, video_link, droit_image, infos_sante, reduction_menage_demandee, justificatif_menage_path";
+  "parcours, pourquoi, projet, esprit_creastar, eval_chant, eval_danse, eval_theatre, eval_ecriture, eval_scenique, eval_studio, evals, video_url, video_link, droit_image, infos_sante, reduction_menage_demandee, justificatif_menage_path";
 
 const long = (s: string | null, min: number) => (s ?? "").trim().length >= min;
 
-export function disciplinesDuParcours(parcours: string, regles?: ReglesDossier | null) {
-  if (regles) return DISCIPLINES.filter((d) => regles.evaluations.includes(d.id));
-  if (!estParcoursAnnuel(parcours)) return DISCIPLINES;
-  return DISCIPLINES.filter((d) => EVALS_PAR_PARCOURS[parcours].includes(d.id));
+/** Les critères à auto-évaluer pour ce dossier */
+export function criteresDuDossier(parcours: string, regles?: ReglesDossier | null): Critere[] {
+  if (regles) return regles.criteres;
+  if (!estParcoursAnnuel(parcours)) return CRITERES_BASE;
+  return CRITERES_BASE.filter((c) => (EVALS_PAR_PARCOURS[parcours] as string[]).includes(c.cle));
+}
+
+/** Niveau donné à un critère, de 1 à 5 (null s'il n'est pas rempli) */
+export function valeurEval(d: Partial<DonneesDossier>, cle: string): number | null {
+  const v = d.evals?.[cle] ?? (d as Record<string, unknown>)[cle];
+  return typeof v === "number" && v >= 1 && v <= 5 ? v : null;
 }
 
 /** Chaque section est-elle complète ? (une partie non demandée compte comme complète) */
 export function etatDossier(d: DonneesDossier, regles?: ReglesDossier | null): Record<SectionDossier, boolean> {
   return {
     motivation: long(d.pourquoi, MIN_POURQUOI) && long(d.projet, MIN_PROJET) && long(d.esprit_creastar, MIN_ESPRIT),
-    niveau: disciplinesDuParcours(d.parcours, regles).every((x) => {
-      const v = d[x.id];
-      return typeof v === "number" && v >= 1 && v <= 5;
-    }),
+    niveau: criteresDuDossier(d.parcours, regles).every((c) => valeurEval(d, c.cle) !== null),
     video: (!!regles && !regles.video_requise) || !!(d.video_url || d.video_link),
     infos: typeof d.droit_image === "boolean" && (!d.reduction_menage_demandee || !!d.justificatif_menage_path),
   };

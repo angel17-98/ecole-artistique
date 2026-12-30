@@ -1,13 +1,11 @@
 // app/plateforme/direction/candidatures/CandidaturesListClient.tsx
-// FIX : "acceptee" supprimé de matchFiltre et statutConfig — seul "validee" subsiste
+// 30/12/2026 : statuts et filtres dans lib/statuts.ts, parcours et groupes du catalogue.
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Clock, CheckCircle2, XCircle, AlertCircle,
-  Hourglass, Search, ArrowUpDown
-} from "lucide-react";
+import { ArrowUpDown, Clock, Search } from "lucide-react";
+import { FILTRES_STATUT, styleStatut } from "@/lib/statuts";
 import AnneeScolaireSelector from "@/app/components/plateforme/AnneeScolaireSelector";
 
 // ── TYPES ─────────────────────────────────────────────────────────────────────
@@ -17,42 +15,9 @@ interface AnneeScolaire {
   active: boolean;
 }
 
-// ── FILTRES ───────────────────────────────────────────────────────────────────
-const STATUTS = [
-  { id: "tous",        label: "Toutes"      },
-  { id: "a_traiter",  label: "À traiter"   },
-  { id: "acceptable", label: "Acceptables" },
-  { id: "refusee",    label: "Refusées"    },
-];
-
-// FIX : "acceptee" retiré — seul "validee" compte comme acceptable
 function matchFiltre(candidature: any, filtre: string): boolean {
-  if (filtre === "tous")        return true;
-  if (filtre === "a_traiter")  return ["en_attente", "info_complementaire"].includes(candidature.statut);
-  if (filtre === "acceptable") return candidature.statut === "validee";
-  return candidature.statut === filtre;
-}
-
-const PARCOURS_LABELS: Record<string, string> = {
-  "full-artist":      "Full Artist",
-  "comedie-musicale": "Comédie musicale",
-  "eveil-musical":    "Éveil musical",
-};
-
-// FIX : "acceptee" retiré de statutConfig
-function statutConfig(statut: string) {
-  switch (statut) {
-    case "en_attente":          return { label: "En attente",      bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200",   icon: <Clock size={11} /> };
-    case "info_complementaire": return { label: "Info demandée",   bg: "bg-purple-50",  text: "text-purple-700",  border: "border-purple-200",  icon: <AlertCircle size={11} /> };
-    case "validee":             return { label: "Acceptable",      bg: "bg-green-50",   text: "text-green-700",   border: "border-green-200",   icon: <CheckCircle2 size={11} /> };
-    case "liste_attente":       return { label: "Liste d'attente", bg: "bg-blue-50",    text: "text-blue-700",    border: "border-blue-200",    icon: <Hourglass size={11} /> };
-    case "place_proposee":      return { label: "Place proposée",  bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", icon: <CheckCircle2 size={11} /> };
-    case "sans_reponse":
-    case "expiree":             return { label: "Sans réponse",    bg: "bg-gray-50",    text: "text-gray-500",    border: "border-gray-200",    icon: <Clock size={11} /> };
-    case "inscrit":             return { label: "Inscrit",         bg: "bg-green-100",  text: "text-green-800",   border: "border-green-300",   icon: <CheckCircle2 size={11} /> };
-    case "refusee":             return { label: "Refusée",         bg: "bg-red-50",     text: "text-red-600",     border: "border-red-200",     icon: <XCircle size={11} /> };
-    default: return { label: statut, bg: "bg-gray-50", text: "text-gray-600", border: "border-gray-200", icon: null };
-  }
+  const statuts = FILTRES_STATUT.find((f) => f.id === filtre)?.statuts;
+  return !statuts || statuts.includes(candidature.statut);
 }
 
 function joursDepuis(dateStr: string) {
@@ -65,10 +30,12 @@ function joursDepuis(dateStr: string) {
 // ── COMPOSANT PRINCIPAL ───────────────────────────────────────────────────────
 export default function CandidaturesListClient({
   candidatures,
+  parcours,
   annees,
   anneeActiveId: initialAnneeActiveId,
 }: {
   candidatures: any[];
+  parcours: { slug: string; nom: string }[];
   annees: AnneeScolaire[];
   anneeActiveId: string;
 }) {
@@ -104,7 +71,7 @@ export default function CandidaturesListClient({
       return tri === "asc" ? da - db : db - da;
     });
 
-  const counts = STATUTS.reduce((acc, s) => {
+  const counts = FILTRES_STATUT.reduce((acc, s) => {
     acc[s.id] = candidaturesFiltreesAnnee.filter(c => matchFiltre(c, s.id)).length;
     return acc;
   }, {} as Record<string, number>);
@@ -151,7 +118,7 @@ export default function CandidaturesListClient({
 
         {/* ── FILTRES STATUT ── */}
         <div className="flex items-center gap-2 mt-6 flex-wrap">
-          {STATUTS.map(s => (
+          {FILTRES_STATUT.map(s => (
             <button
               key={s.id}
               onClick={() => setFiltre(s.id)}
@@ -176,17 +143,17 @@ export default function CandidaturesListClient({
 
         {/* ── FILTRES PARCOURS + RECHERCHE ── */}
         <div className="flex items-center gap-3 mt-4 flex-wrap">
-          {["tous", "full-artist", "comedie-musicale", "eveil-musical"].map(p => (
+          {[{ slug: "tous", nom: "Tous les parcours" }, ...parcours].map(p => (
             <button
-              key={p}
-              onClick={() => setParcoursFilt(p)}
+              key={p.slug}
+              onClick={() => setParcoursFilt(p.slug)}
               className="px-3 py-1.5 rounded-full text-xs font-medium transition-all"
               style={{
-                background: parcoursFilt === p ? "rgb(8,20,14)" : "rgba(0,0,0,0.04)",
-                color:      parcoursFilt === p ? "white" : "rgba(0,0,0,0.5)",
+                background: parcoursFilt === p.slug ? "rgb(8,20,14)" : "rgba(0,0,0,0.04)",
+                color:      parcoursFilt === p.slug ? "white" : "rgba(0,0,0,0.5)",
               }}
             >
-              {p === "tous" ? "Tous parcours" : PARCOURS_LABELS[p]}
+              {p.nom}
             </button>
           ))}
 
@@ -224,7 +191,7 @@ export default function CandidaturesListClient({
         ) : (
           <div className="flex flex-col gap-2">
             {filtered.map(c => {
-              const sc = statutConfig(c.statut);
+              const sc = styleStatut(c.statut);
               return (
                 <Link
                   key={c.id}
@@ -243,13 +210,18 @@ export default function CandidaturesListClient({
                       {c.prenom} {c.nom}
                     </p>
                     <p className="text-xs mt-0.5" style={{ color: "rgba(0,0,0,0.4)" }}>
-                      {c.age} ans · {c.ville || "—"} · {PARCOURS_LABELS[c.parcours] ?? c.parcours}
+                      {[c.parcoursNom, c.age ? `${c.age} ans` : null, c.ville].filter(Boolean).join(" · ")}
                     </p>
+                    {c.groupeTexte && (
+                      <p className="text-xs mt-0.5 truncate" style={{ color: "rgba(0,0,0,0.55)" }}>
+                        {c.groupe_id ? "Groupe : " : "Demande : "}{c.groupeTexte}
+                      </p>
+                    )}
                   </div>
 
                   {/* Statut */}
-                  <div className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${sc.bg} ${sc.text} ${sc.border}`}>
-                    {sc.icon}
+                  <div className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                    style={{ background: sc.fond, color: sc.couleur }}>
                     {sc.label}
                   </div>
 
