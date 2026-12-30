@@ -8,7 +8,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Panneau, { ambiance, type Ton } from "@/app/components/Panneau";
 import PrevenezMoi from "@/app/components/PrevenezMoi";
+import Reveal from "@/app/components/Reveal";
 import { agesTexte, euros, horaireGroupe, JOURS } from "@/lib/catalogue";
 import { estDirection } from "@/lib/direction";
 import { anneeEcrite, lecteurVideo, STATUTS_EXPERIENCE, versionPublique, type StatutExperience, type TypeBloc } from "@/lib/page-parcours";
@@ -19,10 +21,15 @@ import ProgrammeAnnees from "./ProgrammeAnnees";
 
 export const dynamic = "force-dynamic";
 
-const NUIT = "rgb(11,29,22)";
-const FONDS = ["bg-background", "bg-[rgb(239,244,239)]"];
-const COQUE = "site-shell-wide px-6 py-16 md:px-10 lg:px-14 lg:py-24";
-const TITRE = "text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-4xl";
+const TITRE = "text-[2rem] leading-[1.08] text-balance sm:text-5xl lg:text-[3.4rem]";
+const DOUX = "text-[var(--doux)]";
+const LIEN = "font-semibold text-[var(--accent)] underline underline-offset-4";
+
+/** L'éclairage de chaque bloc. Deux blocs voisins n'ont jamais le même (voir plus bas). */
+const TONS: Record<TypeBloc, Ton> = {
+  presentation: "clair", programme: "nuit", etapes: "nuit", experiences: "or",
+  video: "nuit", horaires: "clair", prix: "vert", questions: "sauge",
+};
 
 const dateFr = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" }).replace(/^1 /, "1er ");
@@ -67,21 +74,21 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
       const chiffres = c.chiffres.filter((x) => x.valeur.trim() && x.label.trim());
       if (!c.presentation.trim() && !chiffres.length) return null;
       return (
-        <div className={`${COQUE} grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20`}>
-          <div>
+        <div className="grid gap-12 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-20">
+          <Reveal effet="gauche">
             <h2 className={TITRE}>{c.titrePresentation.trim() || p.nom}</h2>
-            <p className="mt-6 max-w-xl whitespace-pre-line text-lg leading-8 text-black/75">{c.presentation}</p>
-            <p className="mt-5 text-base leading-7 text-black/65">{agesTexte(p.age_min, p.age_max)}{p.age_sur_niveau ? ", ou plus jeune selon le niveau" : ""}.</p>
-          </div>
+            <p className={`mt-7 max-w-xl whitespace-pre-line text-lg leading-8 ${DOUX}`}>{c.presentation}</p>
+            <p className="mt-6 text-lg font-semibold text-[var(--accent)]">{agesTexte(p.age_min, p.age_max)}{p.age_sur_niveau ? ", ou plus jeune selon le niveau" : ""}</p>
+          </Reveal>
           {chiffres.length > 0 && (
-            <dl className="self-center border-t border-black/12">
+            <Reveal effet="suite" className="grid grid-cols-2 gap-3 sm:gap-4">
               {chiffres.map((x, i) => (
-                <div key={i} className="grid grid-cols-[96px_1fr] items-baseline gap-4 border-b border-black/12 py-4">
-                  <dt className="order-2 text-base leading-6 text-black/75">{x.label}</dt>
-                  <dd className="order-1 text-3xl font-semibold tracking-tight">{x.valeur}</dd>
+                <div key={i} className={`carte flex flex-col justify-between gap-5 p-5 sm:p-7 ${chiffres.length % 2 && i === 0 ? "col-span-2" : ""}`}>
+                  <span className="titre block text-4xl leading-none text-[var(--accent)] sm:text-6xl">{x.valeur}</span>
+                  <span className={`block text-base leading-6 ${DOUX}`}>{x.label}</span>
                 </div>
               ))}
-            </dl>
+            </Reveal>
           )}
         </div>
       );
@@ -93,12 +100,12 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
       if (!ecrites.length) return null;
       const n = v.annees.length;
       return (
-        <div className={COQUE}>
+        <Reveal>
           <h2 className={TITRE}>{n > 1 ? `Un programme sur ${n} ans` : "Le programme de l'année"}</h2>
-          {c.programmeIntro.trim() && <p className="mt-5 max-w-2xl whitespace-pre-line text-base leading-7 text-black/70">{c.programmeIntro}</p>}
-          <ProgrammeAnnees annees={ecrites} couleur={p.couleur} />
-          {ecrites.length < n && <p className="mt-8 text-base leading-7 text-black/65">Le programme des autres années sera publié avant leur rentrée.</p>}
-        </div>
+          {c.programmeIntro.trim() && <p className={`mt-6 max-w-2xl whitespace-pre-line text-lg leading-8 ${DOUX}`}>{c.programmeIntro}</p>}
+          <ProgrammeAnnees annees={ecrites} total={n} />
+          {ecrites.length < n && <p className={`mt-8 text-base leading-7 ${DOUX}`}>Le programme des autres années sera publié avant leur rentrée.</p>}
+        </Reveal>
       );
     },
 
@@ -106,180 +113,194 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
       const etapes = c.etapes.filter((e) => e.titre.trim());
       if (!etapes.length) return null;
       return (
-        <div className={COQUE}>
-          <h2 className={TITRE}>{c.etapesTitre.trim() || "Comment ça se passe"}</h2>
-          {c.etapesIntro.trim() && <p className="mt-5 max-w-2xl whitespace-pre-line text-base leading-7 text-black/70">{c.etapesIntro}</p>}
-          <ol className={`mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 ${etapes.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+        <>
+          <Reveal>
+            <h2 className={TITRE}>{c.etapesTitre.trim() || "Comment ça se passe"}</h2>
+            {c.etapesIntro.trim() && <p className={`mt-6 max-w-2xl whitespace-pre-line text-lg leading-8 ${DOUX}`}>{c.etapesIntro}</p>}
+          </Reveal>
+          <Reveal effet="suite" className={`mt-12 grid items-start gap-4 sm:grid-cols-2 ${etapes.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
             {etapes.map((e, i) => (
-              <li key={i} className="border-t-4 pt-5" style={{ borderColor: p.couleur }}>
-                <h3 className="text-xl font-semibold">{i + 1}. {e.titre}</h3>
-                <p className="mt-2 whitespace-pre-line text-base leading-7 text-black/75">{e.texte}</p>
-              </li>
+              <div key={i} style={{ "--marche": `${(i % (etapes.length % 3 === 0 ? 3 : 4)) * 1.75}rem` } as React.CSSProperties} className="lg:pt-[var(--marche)]">
+                <div className="carte p-6 lg:p-7">
+                  <span className="titre block text-5xl leading-none text-[var(--accent)]">{i + 1}</span>
+                  <h3 className="mt-6 text-xl font-semibold leading-snug">{e.titre}</h3>
+                  <p className={`mt-2 whitespace-pre-line text-base leading-7 ${DOUX}`}>{e.texte}</p>
+                </div>
+              </div>
             ))}
-          </ol>
-        </div>
+          </Reveal>
+        </>
       );
     },
 
     experiences: () => {
-      const groupes = (Object.keys(STATUTS_EXPERIENCE) as StatutExperience[])
-        .map((statut) => ({ statut, liste: c.experiences.filter((e) => e.statut === statut && e.nom.trim()) }))
-        .filter((g) => g.liste.length);
-      if (!groupes.length) return null;
+      const experiences = (Object.keys(STATUTS_EXPERIENCE) as StatutExperience[])
+        .flatMap((statut) => c.experiences.filter((e) => e.statut === statut && e.nom.trim()));
+      if (!experiences.length) return null;
       return (
-        <div className={COQUE}>
-          <h2 className={TITRE}>Ce que tu peux vivre en plus</h2>
-          {groupes.some((g) => g.statut !== "compris") && <p className="mt-5 max-w-2xl text-base leading-7 text-black/70">On te dit clairement ce qui est compris et ce qui se construit encore.</p>}
-          <div className={`mt-10 grid gap-x-12 gap-y-10 ${groupes.length === 3 ? "lg:grid-cols-3" : groupes.length === 2 ? "md:grid-cols-2" : ""}`}>
-            {groupes.map((g) => (
-              <section key={g.statut} className="border-t-4 pt-5" style={{ borderColor: STATUTS_EXPERIENCE[g.statut].couleur }}>
-                <h3 className="text-xl font-semibold">{STATUTS_EXPERIENCE[g.statut].label}</h3>
-                <ul className={`mt-5 grid gap-5 ${groupes.length === 1 ? "md:grid-cols-2" : ""}`}>
-                  {g.liste.map((e, i) => (
-                    <li key={i}><strong className="block text-base font-semibold">{e.nom}</strong><span className="whitespace-pre-line text-base leading-7 text-black/75">{e.texte}</span></li>
-                  ))}
-                </ul>
-              </section>
+        <>
+          <Reveal>
+            <h2 className={TITRE}>Ce que tu peux vivre en plus</h2>
+            {experiences.some((e) => e.statut !== "compris") && <p className={`mt-6 max-w-2xl text-lg leading-8 ${DOUX}`}>On te dit clairement ce qui est compris et ce qui se construit encore.</p>}
+          </Reveal>
+          <Reveal effet="suite" className={`mt-12 grid gap-4 sm:grid-cols-2 ${experiences.length % 3 === 0 || experiences.length > 4 ? "lg:grid-cols-3" : ""}`}>
+            {experiences.map((e, i) => (
+              <div key={i} className="carte flex flex-col p-6 lg:p-8">
+                <span className="self-start rounded-full px-4 py-1.5 text-sm font-semibold"
+                  style={e.statut === "compris" ? { background: "rgb(22,92,71)", color: "white" } : e.statut === "preparation" ? { background: "rgb(227,201,143)", color: "rgb(60,42,10)" } : { boxShadow: "inset 0 0 0 1.5px rgba(16,16,16,0.4)" }}>
+                  {STATUTS_EXPERIENCE[e.statut].label}
+                </span>
+                <h3 className="titre mt-7 text-2xl leading-tight">{e.nom}</h3>
+                {e.texte.trim() && <p className={`mt-3 whitespace-pre-line text-base leading-7 ${DOUX}`}>{e.texte}</p>}
+              </div>
             ))}
-          </div>
-        </div>
+          </Reveal>
+        </>
       );
     },
 
     video: () => lecteur && (
-      <div className={COQUE}>
-        <div className="relative mx-auto aspect-video max-w-4xl overflow-hidden rounded-[24px] bg-black">
+      <Reveal effet="zoom">
+        <div className="relative mx-auto aspect-video max-w-5xl overflow-hidden rounded-[28px] bg-black shadow-[0_40px_80px_-20px_rgba(0,0,0,0.7)]">
           <iframe src={lecteur} title={`${p.nom} en vidéo`} className="absolute inset-0 h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen loading="lazy" />
         </div>
-      </div>
+      </Reveal>
     ),
 
     horaires: () => (
-      <div className={`${COQUE} grid gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-20`}>
-        <div>
-          <h2 className={TITRE}>{jours.length ? `${p.nom}, le ${jours.map((j) => JOURS[j - 1].toLowerCase()).join(" ou le ")}` : "Les horaires arrivent"}</h2>
-          <p className="mt-5 max-w-md text-base leading-7 text-black/70">
+      <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+        <Reveal effet="gauche">
+          <h2 className={TITRE}>{jours.length ? `Le ${jours.map((j) => JOURS[j - 1].toLowerCase()).join(" ou le ")}` : "Les horaires arrivent"}</h2>
+          <p className={`mt-6 max-w-md text-lg leading-8 ${DOUX}`}>
             À l&apos;inscription, tu coches tous les groupes où tu peux venir. Les âges sont indicatifs : la direction confirme ton groupe selon ton niveau et les inscriptions.
           </p>
-          <Link href="/cours/calendrier" className="mt-5 inline-block text-base font-semibold text-primary underline underline-offset-4">Voir le calendrier de l&apos;année</Link>
-        </div>
+          <Link href="/cours/calendrier" className={`mt-6 inline-block text-lg ${LIEN}`}>Voir le calendrier de l&apos;année</Link>
+        </Reveal>
         {jours.length > 0 && (
-          <div className="grid gap-8 sm:grid-cols-2">
-            {jours.map((j) => (
-              <div key={j}>
-                <h3 className="border-b-[3px] pb-2 text-lg font-semibold" style={{ borderColor: p.couleur }}>{JOURS[j - 1]}</h3>
-                <ul>
-                  {p.groupes.filter((g) => g.jour === j).map((g) => (
-                    <li key={g.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3 text-base">
-                      <span className="text-black/75">{g.nom?.trim() || agesTexte(g.age_min, g.age_max)}</span>
-                      <span className="whitespace-nowrap font-semibold">{horaireGroupe(g)}</span>
-                    </li>
-                  ))}
-                </ul>
+          <Reveal effet="suite" className="grid content-start gap-4 sm:grid-cols-2">
+            {p.groupes.map((g) => (
+              <div key={g.id} className="billet">
+                <span className="flex items-center justify-center rounded-l-[1.1rem] px-2 py-7 text-base font-semibold" style={{ background: "rgb(22,92,71)", color: "white" }}>{JOURS[g.jour - 1]}</span>
+                <span className="flex flex-col justify-center border-l-2 border-dashed border-black/20 py-5 pl-6 pr-4">
+                  <span className="titre whitespace-nowrap text-xl leading-tight">{horaireGroupe(g)}</span>
+                  <span className="mt-1 text-base text-black/75">{g.nom?.trim() || agesTexte(g.age_min, g.age_max)}</span>
+                </span>
               </div>
             ))}
-          </div>
+          </Reveal>
         )}
       </div>
     ),
 
     prix: () => (
-      <div className={`${COQUE} grid gap-12 lg:grid-cols-2 lg:gap-20`}>
-        <div>
+      <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-20">
+        <Reveal effet="gauche">
           <h2 className={TITRE}>Une année en {p.nom}</h2>
-          <p className="mt-5 text-6xl font-semibold tracking-tight">{euros(p.prix)}</p>
-          {c.prixNote.trim() && <p className="mt-2 text-base text-black/70">{c.prixNote}</p>}
+          <p className="titre mt-8 text-6xl leading-none text-[var(--accent)] sm:text-8xl">{euros(p.prix)}</p>
+          {c.prixNote.trim() && <p className="mt-4 text-lg">{c.prixNote}</p>}
           {p.options.map((o, i) => (
-            <p key={o.cle} className="mt-5 max-w-lg text-base leading-7 text-black/75">
-              <strong className="font-semibold text-black">En option, {o.libelle} : +{euros(o.prix)}.</strong> {i === 0 && c.optionTexte}
+            <p key={o.cle} className={`carte mt-8 max-w-lg p-6 text-base leading-7 ${DOUX}`}>
+              <strong className="block text-lg font-semibold text-[var(--texte)]">En option, {o.libelle} : +{euros(o.prix)}</strong> {i === 0 && c.optionTexte}
             </p>
           ))}
-          <p className="mt-6 max-w-lg text-base leading-7 text-black/75">
+          <p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
             Avec ton parcours, tu as aussi −30 % sur la location des salles et du studio, et −15 % sur les cours individuels. Les autres membres de ton ménage ont −{reglages.menage} % sur leur inscription.
           </p>
-          <p className="mt-6 max-w-lg text-base leading-7 text-black/75">
-            Le prix ne doit pas arrêter un talent. <Link href={bourse.href} className="font-semibold text-primary underline underline-offset-4">{bourse.label}</Link>
+          <p className={`mt-6 max-w-lg text-lg leading-8 ${DOUX}`}>
+            Le prix ne doit pas arrêter un talent. <Link href={bourse.href} className={LIEN}>{bourse.label}</Link>
           </p>
-        </div>
-        <div className="rounded-[24px] p-7 text-white sm:p-10" style={{ background: "rgb(15,61,48)" }}>
-          {p.etat === "ouvert" ? (
-            <>
-              <h3 className="text-2xl font-semibold tracking-tight">Comment s&apos;inscrire</h3>
-              <ol className="mt-6 space-y-5">
-                {[
-                  ["Envoie ta demande", "Deux minutes : qui tu es, et les groupes possibles."],
-                  ["Complète ton dossier", "Il t'attend dans ton espace, tu le remplis à ton rythme."],
-                  ["Reçois notre réponse", "Dans la semaine qui suit ton dossier complet."],
-                  ["Réserve ta place", `Un acompte de ${reglages.acompte} %. Le reste se paie en 4 fois, ou en une fois avec ${reglages.enUneFois} % de réduction.`],
-                ].map(([titre, texte], i) => (
-                  <li key={titre} className="text-base leading-7 text-white/85"><strong className="block font-semibold text-white">{i + 1}. {titre}</strong>{texte}</li>
-                ))}
-              </ol>
-              {bouton("mt-8 w-full")}
-              <p className="mt-3 text-center text-sm text-white/80">Rien à payer pour envoyer ta demande.</p>
-            </>
-          ) : (
-            <>
-              <h3 className="text-2xl font-semibold tracking-tight">
-                {p.ouvertureLe ? `Les inscriptions ouvrent le ${dateFr(p.ouvertureLe)}` : p.etat === "bientot" ? "Les inscriptions ouvrent bientôt" : "Les inscriptions sont fermées"}
-              </h3>
-              <p className="mb-6 mt-3 text-base leading-7 text-white/85">Laisse-nous ton adresse : tu seras parmi les premiers prévenus{p.etat === "ferme" ? " à la prochaine ouverture" : ""}.</p>
-              <div className="rounded-[18px] bg-white p-5 text-black"><PrevenezMoi parcours={p.nom} /></div>
-            </>
-          )}
-        </div>
+        </Reveal>
+        <Reveal effet="droite">
+          <div className="rounded-[28px] bg-white p-7 text-black shadow-[0_40px_70px_-24px_rgba(0,0,0,0.6)] sm:p-10">
+            {p.etat === "ouvert" ? (
+              <>
+                <h3 className="titre text-3xl leading-tight">Comment s&apos;inscrire</h3>
+                <ol className="mt-8 space-y-6">
+                  {[
+                    ["Envoie ta demande", "Deux minutes : qui tu es, et les groupes possibles."],
+                    ["Complète ton dossier", "Il t'attend dans ton espace, tu le remplis à ton rythme."],
+                    ["Reçois notre réponse", "Dans la semaine qui suit ton dossier complet."],
+                    ["Réserve ta place", `Un acompte de ${reglages.acompte} %. Le reste se paie en 4 fois, ou en une fois avec ${reglages.enUneFois} % de réduction.`],
+                  ].map(([titre, texte], i) => (
+                    <li key={titre} className="grid grid-cols-[2.5rem_1fr] text-base leading-7 text-black/75">
+                      <span aria-hidden className="titre text-3xl leading-none" style={{ color: "rgb(22,92,71)" }}>{i + 1}</span>
+                      <span><strong className="block text-lg font-semibold leading-6 text-black">{titre}</strong>{texte}</span>
+                    </li>
+                  ))}
+                </ol>
+                {bouton("mt-9 w-full")}
+                <p className="mt-3 text-center text-sm text-black/70">Rien à payer pour envoyer ta demande.</p>
+              </>
+            ) : (
+              <>
+                <h3 className="titre text-3xl leading-tight">
+                  {p.ouvertureLe ? `Les inscriptions ouvrent le ${dateFr(p.ouvertureLe)}` : p.etat === "bientot" ? "Les inscriptions ouvrent bientôt" : "Les inscriptions sont fermées"}
+                </h3>
+                <p className="mb-7 mt-4 text-lg leading-8 text-black/75">Laisse-nous ton adresse : tu seras parmi les premiers prévenus{p.etat === "ferme" ? " à la prochaine ouverture" : ""}.</p>
+                <PrevenezMoi parcours={p.nom} />
+              </>
+            )}
+          </div>
+        </Reveal>
       </div>
     ),
 
     questions: () => {
       const propres: QuestionParcours[] = c.questions.filter((q) => q.question.trim() && q.reponse.trim());
       return (
-        <div className={`${COQUE} grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-20`}>
-          <div>
+        <div className="grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-20">
+          <Reveal effet="gauche">
             <h2 className={TITRE}>Tu te demandes sûrement</h2>
-            <p className="mt-5 text-base leading-7 text-black/70">
-              Autre chose ? Regarde <Link href="/faq" className="font-semibold text-primary underline underline-offset-4">toute la FAQ</Link> ou <Link href="/contact" className="font-semibold text-primary underline underline-offset-4">écris-nous</Link>.
+            <p className={`mt-6 text-lg leading-8 ${DOUX}`}>
+              Autre chose ? Regarde <Link href="/faq" className={LIEN}>toute la FAQ</Link> ou <Link href="/contact" className={LIEN}>écris-nous</Link>.
             </p>
-          </div>
-          <div className="border-t border-black/12">
+          </Reveal>
+          <Reveal effet="suite" className="grid content-start gap-3">
             {[...propres, ...questionsCommunes(reglages)].map((q, i) => (
-              <details key={i} className="group border-b border-black/12">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-lg font-semibold [&::-webkit-details-marker]:hidden">
-                  {q.question}
-                  <span aria-hidden className="text-2xl font-normal text-primary transition-transform group-open:rotate-45">+</span>
+              <details key={i} className="carte group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-6 py-5 text-lg font-semibold leading-7 [&::-webkit-details-marker]:hidden">
+                  {q.question.replace(/ ([?!:;»])/g, "\u00a0$1")}
+                  <span aria-hidden className="text-3xl font-normal leading-none text-[var(--accent)] transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="max-w-2xl whitespace-pre-line pb-6 text-base leading-7 text-black/75">
-                  {q.reponse} {q.lien && <Link href={q.lien.href} className="font-semibold text-primary underline underline-offset-4">{q.lien.label}</Link>}
+                <p className={`max-w-2xl whitespace-pre-line px-6 pb-6 text-base leading-7 ${DOUX}`}>
+                  {q.reponse} {q.lien && <Link href={q.lien.href} className={LIEN}>{q.lien.label}</Link>}
                 </p>
               </details>
             ))}
-          </div>
+          </Reveal>
         </div>
       );
     },
   };
 
-  const sections = c.blocs.filter((b) => b.visible).map((b) => ({ type: b.type, contenu: bloc[b.type]() })).filter((s) => s.contenu);
+  // Si deux blocs voisins ont le même éclairage (blocs cachés ou déplacés), le second en change
+  const sections: { type: TypeBloc; contenu: React.ReactNode; ton: Ton }[] = [];
+  for (const b of c.blocs) {
+    const contenu = b.visible ? bloc[b.type]() : null;
+    if (!contenu) continue;
+    const precedent = sections.at(-1)?.ton;
+    const ton = TONS[b.type] !== precedent ? TONS[b.type] : precedent === "clair" ? "sauge" : precedent === "nuit" ? "vert" : "clair";
+    sections.push({ type: b.type, contenu, ton });
+  }
 
   return (
     <main className="min-h-screen text-foreground">
-      <section className="relative -mt-24 flex min-h-[70svh] flex-col justify-end overflow-hidden pt-32" style={{ background: NUIT }}>
-        <Image src={c.photo} alt="" fill priority unoptimized className="object-cover" style={{ objectPosition: c.cadrage }} />
-        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(8,16,13,0.4) 0%, rgba(8,16,13,0.2) 35%, rgba(8,16,13,0.9) 100%)" }} />
-        <div className="relative site-shell-wide px-6 pb-12 md:px-10 lg:px-14 lg:pb-16">
-          <Link href="/cours/parcours" className="text-base font-medium text-white/90 underline underline-offset-4">Tous les parcours</Link>
-          <h1 className="mt-4 max-w-4xl text-5xl font-semibold leading-none tracking-tight text-white text-balance sm:text-6xl lg:text-7xl">
-            {p.nom}{c.sousTitre.trim() && `, ${c.sousTitre.trim()}`}
-          </h1>
-          <div className="mt-5 flex flex-col items-start gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <p className="max-w-xl text-xl leading-8 text-white/90">{c.accroche}</p>
+      <section className="relative -mt-24 flex min-h-[86svh] flex-col justify-end overflow-hidden pt-32" style={ambiance("nuit")}>
+        <Image src={c.photo} alt="" fill priority unoptimized className="zoom-lent object-cover" style={{ objectPosition: c.cadrage }} />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(8,16,13,0.45) 0%, rgba(8,16,13,0.08) 35%, var(--fond) 100%)" }} />
+        <div className="relative site-shell-wide px-6 pb-24 text-white md:px-10 lg:px-14 lg:pb-28">
+          <Link href="/cours/parcours" className="text-base font-medium underline underline-offset-4">Tous les parcours</Link>
+          <h1 className="mt-5 max-w-6xl leading-[0.95] text-balance" style={{ fontSize: "clamp(2.7rem, 8.4vw, 7.5rem)" }}>{p.nom}</h1>
+          {c.sousTitre.trim() && <p className="titre mt-3 text-2xl text-[var(--accent)] sm:text-4xl">{c.sousTitre.trim()}</p>}
+          <div className="mt-6 flex flex-col items-start gap-7 lg:flex-row lg:items-end lg:justify-between">
+            <p className="max-w-xl text-xl leading-8">{c.accroche}</p>
             {bouton()}
           </div>
         </div>
       </section>
 
-      {sections.map((s, i) => (
-        <section key={s.type} id={s.type === "prix" ? "inscription" : undefined} className={`scroll-mt-20 ${FONDS[i % 2]}`}>{s.contenu}</section>
+      {sections.map((s) => (
+        <Panneau key={s.type} ton={s.ton} id={s.type === "prix" ? "inscription" : undefined}>{s.contenu}</Panneau>
       ))}
 
       {direction && (

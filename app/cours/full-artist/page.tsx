@@ -6,5 +6,5 @@
 import { redirect } from "next/navigation";
 
 export default function FullArtistPage() {
-  redirect("/cours/parcours?p=full-artist");
+  redirect("/cours/parcours/full-artist");
 }

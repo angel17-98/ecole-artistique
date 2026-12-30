@@ -35,7 +35,7 @@ export default function Footer() {
   const legaux = liensPrets(LIENS_LEGAUX);
 
   return (
-    <footer className="relative overflow-hidden bg-black/90 text-white">
+    <footer className="pied-public relative overflow-hidden bg-black/90 text-white">
       <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(185,151,83,0.38),transparent)]" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(185,151,83,0.08),transparent_24%),radial-gradient(circle_at_right_center,rgba(22,92,71,0.16),transparent_28%)]" />
 

@@ -5,21 +5,21 @@
 // Direction → Calendrier : rien à changer ici quand un prix ou une date bouge.
 
 import Image from "next/image";
+import AfficheParcours from "@/app/components/AfficheParcours";
+import Panneau from "@/app/components/Panneau";
+import Reveal from "@/app/components/Reveal";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { JOURS, agesTexte, euros } from "@/lib/catalogue";
-import { parcoursPublics, type ParcoursPublic } from "@/lib/parcours-public";
+import { parcoursPublics } from "@/lib/parcours-public";
 import type { EvenementCalendrier } from "@/lib/calendrier";
 
 export const dynamic = "force-dynamic";
 
-const NUIT = "rgb(11,29,22)";
-const OR_CLAIR = "rgb(227,201,143)";
 
 const AUTRES_OFFRES = [
-  { href: "/cours/eveil-musical", photo: "/offres/eveil-musical.jpg", titre: "Éveil musical", texte: "De 4 à 8 ans, le mercredi après-midi. La musique par le jeu, sans solfège." },
-  { href: "/cours/cours-individuels", photo: "/offres/cours-individuels.jpg", titre: "Cours individuels", texte: "Seul·e avec un·e prof, à ton rythme et sur tes objectifs." },
-  { href: "/stages", photo: "/hero-studio-4.jpg", titre: "Stages & workshops", texte: "Quelques heures ou quelques jours pour essayer, progresser, rencontrer." },
+  { href: "/cours/eveil-musical", photo: "/offres/eveil-musical.jpg", fond: "rgb(244,234,212)", encre: "rgb(16,16,16)", titre: "Éveil musical", texte: "De 4 à 8 ans, le mercredi après-midi. La musique par le jeu, sans solfège." },
+  { href: "/cours/cours-individuels", photo: "/offres/cours-individuels.jpg", fond: "rgb(22,92,71)", encre: "white", titre: "Cours individuels", texte: "Seul·e avec un·e prof, à ton rythme et sur tes objectifs." },
+  { href: "/stages", photo: "/hero-studio-4.jpg", fond: "rgb(11,34,26)", encre: "white", titre: "Stages & workshops", texte: "Quelques heures ou quelques jours pour essayer, progresser, rencontrer." },
 ];
 
 const LIEU = [
@@ -32,7 +32,6 @@ const LIEU = [
 const jourMois = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", timeZone: "Europe/Brussels" }).replace(/^1 /, "1er ");
 const annee = (iso: string) => iso.slice(0, 4);
-const jours = (p: ParcoursPublic) => [...new Set(p.groupes.map((g) => g.jour))].sort().map((j) => JOURS[j - 1].toLowerCase()).join(" ou ");
 
 export default async function HomePage() {
   const [parcours, { data }] = await Promise.all([
@@ -64,10 +63,10 @@ export default async function HomePage() {
     <main className="min-h-screen text-foreground">
       {/* ══ LA SCÈNE ══════════════════════════════════════════════════════════ */}
       <section className="relative -mt-24 flex min-h-[92svh] flex-col justify-end overflow-hidden pt-32" style={{ background: "black" }}>
-        <Image src="/home-page-2.jpg" alt="Cinq artistes sur scène, à contre-jour des projecteurs" fill priority unoptimized className="object-cover" />
+        <Image src="/home-page-2.jpg" alt="Cinq artistes sur scène, à contre-jour des projecteurs" fill priority unoptimized className="zoom-lent object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.1) 35%, rgba(6,14,10,0.92) 100%)" }} />
-        <div className="relative site-shell-wide px-6 pb-12 md:px-10 lg:px-14 lg:pb-16">
-          <h1 className="max-w-5xl font-semibold leading-[0.98] tracking-tight text-white text-balance" style={{ fontSize: "clamp(2.6rem, 7.4vw, 6.4rem)" }}>
+        <div className="relative site-shell-wide px-6 pb-24 md:px-10 lg:px-14 lg:pb-28">
+          <h1 className="max-w-6xl leading-[0.98] text-white text-balance" style={{ fontSize: "clamp(2.3rem, 6.6vw, 6rem)" }}>
             La création au cœur de l&apos;apprentissage
           </h1>
           <div className="mt-8 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
@@ -89,114 +88,93 @@ export default async function HomePage() {
 
       {/* ══ LES AFFICHES ══════════════════════════════════════════════════════ */}
       {parcours.length > 0 && (
-        <section className="bg-background">
-          <div className="site-shell-wide px-6 py-16 md:px-10 lg:px-14 lg:py-24">
-            <div className="max-w-3xl">
-              <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-5xl">Choisis ce que tu veux créer</h2>
-              <p className="mt-5 text-lg leading-8 text-black/70">Nos parcours sont le cœur de l&apos;école : un cours chaque semaine, un programme qui avance d&apos;année en année, et un vrai projet à défendre sur scène.</p>
-            </div>
-            <ul className={`mt-10 grid gap-x-5 gap-y-10 ${parcours.length === 2 ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
-              {parcours.map((p) => (
-                <li key={p.slug}>
-                  <Link href={`/cours/parcours/${p.slug}`} className="group block outline-offset-8">
-                    <span className="relative block aspect-[4/5] overflow-hidden rounded-[20px]" style={{ background: p.couleur }}>
-                      <Image src={p.page.photo} alt="" fill unoptimized className="object-cover" style={{ objectPosition: p.page.cadrage }} />
-                      <span className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,29,22,0) 45%, rgba(11,29,22,0.92) 100%)" }} />
-                      <span className="absolute inset-x-0 bottom-0 block p-6 lg:p-7">
-                        <span className="block text-3xl font-semibold leading-none tracking-tight text-white lg:text-4xl">{p.nom}</span>
-                        <span className="mt-3 block text-base leading-6 text-white/85">{p.page.accroche}</span>
-                      </span>
-                    </span>
-                    <span className="mt-4 flex items-baseline justify-between gap-4 border-t-[3px] pt-3" style={{ borderColor: p.couleur }}>
-                      <span className="text-base text-black/70">
-                        {agesTexte(p.age_min, p.age_max)}{jours(p) ? `, le ${jours(p)}` : ""}
-                      </span>
-                      <span className="whitespace-nowrap text-base font-semibold">{euros(p.prix)}</span>
-                    </span>
-                    <span className="mt-2 block text-base font-semibold text-primary underline-offset-4 group-hover:underline">Découvrir ce parcours</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <Panneau ton="clair">
+          <Reveal className="max-w-4xl">
+            <h2 className="text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">Choisis ce que tu veux créer</h2>
+            <p className="mt-6 max-w-2xl text-lg leading-8 text-[var(--doux)]">Nos parcours sont le cœur de l&apos;école : un cours chaque semaine, un programme qui avance d&apos;année en année, et un vrai projet à défendre sur scène.</p>
+          </Reveal>
+          <Reveal effet="suite" className={`mt-12 grid gap-6 ${parcours.length === 2 ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
+            {parcours.map((p) => <div key={p.slug}><AfficheParcours p={p} /></div>)}
+          </Reveal>
+        </Panneau>
       )}
 
       {/* ══ LA SAISON ═════════════════════════════════════════════════════════ */}
-      <section style={{ background: NUIT }}>
-        <div className="site-shell-wide px-6 py-16 md:px-10 lg:px-14 lg:py-24">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">
-              {rentree ? `La saison ${annee(rentree)}-${Number(annee(rentree)) + 1}` : "Une saison à Crea'Star"}
-            </h2>
-            <Link href="/cours/calendrier" className="text-base font-semibold underline underline-offset-4" style={{ color: OR_CLAIR }}>Tout le calendrier</Link>
-          </div>
-          <ol className="mt-10 border-t border-white/20">
-            {saison.map((s) => (
-              <li key={s.titre} className="grid gap-x-10 gap-y-2 border-b border-white/20 py-7 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.6fr)] md:items-baseline">
-                <p className="text-3xl font-semibold tracking-tight lg:text-4xl" style={{ color: OR_CLAIR }}>
-                  {s.quand}{s.an && <span className="ml-2 text-base font-medium tracking-normal text-white/60">{s.an}</span>}
-                </p>
-                <h3 className="text-xl font-semibold text-white">{s.titre}</h3>
-                <p className="text-base leading-7 text-white/75">{s.texte}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <Panneau ton="nuit">
+        <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h2 className="text-[2.1rem] leading-[1.05] sm:text-6xl">
+            {rentree ? <>La saison <span className="whitespace-nowrap">{annee(rentree)}-{Number(annee(rentree)) + 1}</span></> : "Une saison à Crea'Star"}
+          </h2>
+          <Link href="/cours/calendrier" className="text-lg font-semibold text-[var(--accent)] underline underline-offset-4">Tout le calendrier</Link>
+        </Reveal>
+        <Reveal effet="suite" className="mt-12 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {saison.map((s) => (
+            <div key={s.titre} className="carte flex flex-col p-7">
+              <p className="titre text-3xl leading-tight text-[var(--accent)]">{s.quand}{s.an && <span className="block text-xl text-white/80">{s.an}</span>}</p>
+              <h3 className="mt-auto pt-10 text-xl font-semibold">{s.titre}</h3>
+              <p className="mt-2 text-base leading-7 text-[var(--doux)]">{s.texte}</p>
+            </div>
+          ))}
+        </Reveal>
+      </Panneau>
 
       {/* ══ LE LIEU ═══════════════════════════════════════════════════════════ */}
-      <section className="bg-[rgb(239,244,239)]">
-        <div className="site-shell-wide grid gap-10 px-6 py-16 md:px-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16 lg:px-14 lg:py-24">
-          <div className="self-center">
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-5xl">Tout se passe au même endroit</h2>
-            <p className="mt-6 max-w-md text-lg leading-8 text-black/70">
+      <Panneau ton="sauge">
+        <div className="grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:items-center lg:gap-16">
+          <Reveal effet="gauche">
+            <h2 className="text-[2.1rem] leading-[1.05] text-balance sm:text-5xl">Tout se passe au même endroit</h2>
+            <p className="mt-6 max-w-md text-lg leading-8 text-[var(--doux)]">
               Tu écris une chanson le mardi, tu l&apos;enregistres deux portes plus loin, tu la répètes sur scène. Pas de trajet entre trois écoles.
             </p>
-            <p className="mt-5 text-base leading-7 text-black/70">Grand&apos;Route 550, 1428 Braine-l&apos;Alleud</p>
-            <Link href="/a-propos/notre-ecole" className="mt-5 inline-block text-base font-semibold text-primary underline underline-offset-4">Visiter l&apos;école</Link>
-          </div>
-          <ul className="grid grid-cols-2 gap-3">
-            {LIEU.map((l) => (
-              <li key={l.nom}>
-                <span className="relative block aspect-[4/3] overflow-hidden rounded-[14px]">
-                  <Image src={l.photo} alt={l.nom} fill unoptimized className="object-cover" />
+            <p className="mt-6 text-lg font-semibold">Grand&apos;Route 550, 1428 Braine-l&apos;Alleud</p>
+            <Link href="/a-propos/notre-ecole" className="mt-7 inline-flex rounded-full bg-black px-7 py-3.5 text-base font-semibold text-white transition hover:bg-black/80">Visiter l&apos;école</Link>
+          </Reveal>
+          <Reveal effet="suite" className="grid grid-cols-2 gap-4">
+            {LIEU.map((l, i) => (
+              <figure key={l.nom} className={i % 2 ? "pt-8 lg:pt-12" : ""}>
+                <span className="relative block aspect-[4/3] overflow-hidden rounded-[20px] shadow-[0_24px_40px_-18px_rgba(5,12,9,0.55)]">
+                  <Image src={l.photo} alt="" fill unoptimized className="object-cover" />
                 </span>
-                <span className="mt-2 block text-sm font-medium text-black/75">{l.nom}</span>
-              </li>
+                <figcaption className="mt-3 text-base font-semibold">{l.nom}</figcaption>
+              </figure>
             ))}
-          </ul>
+          </Reveal>
         </div>
-      </section>
+      </Panneau>
 
-      {/* ══ AUTRES FAÇONS DE VENIR ════════════════════════════════════════════ */}
-      <section className="bg-background">
-        <div className="site-shell-wide px-6 py-16 md:px-10 lg:px-14 lg:py-24">
-          <h2 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-4xl">Les autres cours et ateliers</h2>
-          <ul className="mt-8 border-t border-black/12">
-            {AUTRES_OFFRES.map((o) => (
-              <li key={o.href} className="border-b border-black/12">
-                <Link href={o.href} className="group grid grid-cols-[96px_1fr] items-center gap-5 py-5 sm:grid-cols-[180px_1fr_1.4fr] sm:gap-8">
-                  <span className="relative block aspect-[4/3] overflow-hidden rounded-[12px]"><Image src={o.photo} alt="" fill unoptimized className="object-cover" /></span>
-                  <span className="text-xl font-semibold underline-offset-4 group-hover:underline sm:text-2xl">{o.titre}</span>
-                  <span className="col-span-2 text-base leading-7 text-black/70 sm:col-span-1">{o.texte}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      {/* ══ LES AUTRES COURS ═════════════════════════════════════════════════ */}
+      <Panneau ton="clair">
+        <Reveal><h2 className="max-w-4xl text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">Les autres cours et ateliers</h2></Reveal>
+        <ul className="mt-12 space-y-8 lg:space-y-10">
+          {AUTRES_OFFRES.map((o, i) => (
+            <li key={o.href}>
+              <Reveal effet={i % 2 ? "droite" : "gauche"}>
+              <Link href={o.href} className="group grid overflow-hidden rounded-[28px] shadow-[0_24px_44px_-22px_rgba(5,12,9,0.45)] outline-offset-4 md:min-h-[380px] md:grid-cols-2" style={{ background: o.fond, color: o.encre }}>
+                <span className="flex flex-col p-7 sm:p-10 lg:p-12">
+                  <span className="titre text-3xl leading-tight sm:text-5xl">{o.titre}</span>
+                  <span className="mt-4 max-w-md text-lg leading-8">{o.texte}</span>
+                  <span className="mt-7 self-start rounded-full bg-white px-6 py-3 text-base font-semibold text-black md:mt-auto">Découvrir</span>
+                </span>
+                <span className={`relative block min-h-[200px] overflow-hidden ${i % 2 ? "md:order-first" : ""}`}>
+                  <Image src={o.photo} alt="" fill unoptimized className="object-cover transition duration-700 group-hover:scale-105" />
+                </span>
+              </Link>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+      </Panneau>
 
       {/* ══ POUR FINIR ════════════════════════════════════════════════════════ */}
-      <section style={{ background: "rgb(22,92,71)" }}>
-        <div className="site-shell-wide flex flex-col gap-8 px-6 py-16 md:px-10 lg:flex-row lg:items-center lg:justify-between lg:px-14 lg:py-20">
-          <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white text-balance sm:text-4xl">Le prix ne doit pas arrêter un talent</h2>
-            <p className="mt-4 text-lg leading-8 text-white/85">Le paiement se fait en 4 fois si tu veux, et la Bourse Crea&apos;Star soutient les élèves motivés pour qui l&apos;inscription serait un frein. Parle-nous de ta situation.</p>
+      <Panneau ton="or">
+        <Reveal effet="zoom" className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-3xl">
+            <h2 className="text-[2.1rem] leading-[1.05] text-balance sm:text-5xl">Le prix ne doit pas arrêter un talent</h2>
+            <p className="mt-6 text-lg leading-8 text-[var(--doux)]">Le paiement se fait en 4 fois si tu veux, et la Bourse Crea&apos;Star soutient les élèves motivés pour qui l&apos;inscription serait un frein. Parle-nous de ta situation.</p>
           </div>
-          <Link href="/contact" className="inline-flex shrink-0 items-center justify-center rounded-full bg-white px-8 py-4 text-base font-semibold text-black transition hover:bg-white/90">Nous écrire</Link>
-        </div>
-      </section>
+          <Link href="/contact" className="inline-flex shrink-0 items-center justify-center self-start rounded-full bg-black px-9 py-4 text-lg font-semibold text-white transition hover:bg-black/80 lg:self-center">Nous écrire</Link>
+        </Reveal>
+      </Panneau>
     </main>
   );
 }
