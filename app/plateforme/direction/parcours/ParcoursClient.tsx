@@ -5,6 +5,7 @@
 // Fiche et groupes se modifient dans le même panneau latéral que le Planning.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, CheckCircle2, Copy, Eye, EyeOff, Pencil, Plus, Trash2, Users, XCircle } from "lucide-react";
 import {
@@ -158,6 +159,12 @@ function Detail({ p, groupes, archives, autres, capaciteDefaut, elevesParGroupe,
 
   return (
     <div className="space-y-5">
+      <nav aria-label="Ce parcours" className="flex gap-7 border-b border-black/10">
+        <span aria-current="page" className="-mb-px border-b-[3px] pb-3 text-sm font-semibold text-black" style={{ borderColor: VERT }}>Infos pratiques</span>
+        {(p.type === "annuel_candidature" || p.type === "annuel_direct") && (
+          <Link href={`/plateforme/direction/parcours/${p.slug}`} className="pb-3 text-sm font-medium text-black/60 transition hover:text-black">Page publique</Link>
+        )}
+      </nav>
       <section className="overflow-hidden rounded-[20px] bg-white" style={BORDURE}>
         <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-5" style={{ borderTop: `4px solid ${p.couleur}` }}>
           <div className="min-w-0">
@@ -320,8 +327,16 @@ function FicheParcours({ valeur, criteres, fermer, enregistrer }: {
                 ))}
               </div>
             </div>
-            <div><label className={etiquette}>Accroche (une phrase pour le site)</label><input className={champ} value={v.accroche ?? ""} onChange={(e) => maj({ accroche: e.target.value })} /></div>
-            <div><label className={etiquette}>Présentation</label><textarea className={champ} rows={4} value={v.description ?? ""} onChange={(e) => maj({ description: e.target.value })} /></div>
+            {v.id && v.slug ? (
+              <p className="text-xs leading-5 text-black/55">
+                L&apos;accroche, la présentation, la photo et le programme s&apos;écrivent dans l&apos;onglet « Page publique » du parcours.
+              </p>
+            ) : (
+              <>
+                <div><label className={etiquette}>Accroche (une phrase pour le site)</label><input className={champ} value={v.accroche ?? ""} onChange={(e) => maj({ accroche: e.target.value })} /></div>
+                <div><label className={etiquette}>Présentation</label><textarea className={champ} rows={4} value={v.description ?? ""} onChange={(e) => maj({ description: e.target.value })} /></div>
+              </>
+            )}
           </div>
         </Carte>
 

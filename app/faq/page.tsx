@@ -1,3 +1,4 @@
+// app/faq/page.tsx
 "use client";
 
 import Link from "next/link";
@@ -13,24 +14,28 @@ const categories = [
     icon: "◈",
     questions: [
       {
-        q: "Faut-il un niveau minimum pour postuler ?",
-        a: "Non. On ne cherche pas des élèves qui savent déjà tout faire — on cherche des personnes qui ont vraiment envie de créer et de s'investir. Le niveau technique aujourd'hui n'est pas le critère. C'est l'élan de demain qui compte. Des élèves débutants et des élèves confirmés peuvent tout à fait suivre le même parcours, dans des groupes adaptés.",
+        q: "Faut-il un niveau minimum pour s'inscrire ?",
+        a: "Non pour le Full Artist et la Comédie musicale. On ne cherche pas des élèves qui savent déjà tout faire, on cherche des personnes qui ont envie de créer et de s'investir. Le Stage Dancer, notre troupe de danse, demande par contre déjà un bon niveau de danse.",
       },
       {
-        q: "Comment se déroule le processus de candidature ?",
-        a: "Tu remplis un formulaire de candidature en ligne avec quelques questions sur qui tu es et ce que tu veux créer. Tu y joints une courte vidéo de 2 à 3 minutes — chanter, danser, jouer, ou simplement parler de ta démarche. Pas d'audition en présentiel, pas de jury. On te répond sous 2 semaines. Si ta candidature est retenue, on te contacte pour finaliser l'inscription.",
+        q: "Comment se passe l'inscription ?",
+        a: "En deux temps. D'abord une demande de deux minutes : qui tu es, le parcours et les groupes où tu peux venir. Ensuite, tu complètes ton dossier à ton rythme depuis ton espace : ta motivation, ton niveau et une courte vidéo d'une à deux minutes. Pas d'audition, pas de jury. On te répond dans la semaine qui suit ton dossier complet.",
       },
       {
         q: "À partir de quel âge peut-on rejoindre un parcours ?",
-        a: "Les parcours Full Artist et Comédie Musicale sont ouverts à partir de [âge à confirmer]. L'éveil musical accueille les enfants dès 4 ans. Il n'y a pas d'âge maximum — adultes bienvenus.",
+        a: "À partir de 12 ans, et il n'y a pas d'âge maximum : les adultes ont leurs propres groupes. En Stage Dancer, on accepte aussi plus jeune selon le niveau. Pour les enfants, il y a l'éveil musical de 4 à 8 ans.",
       },
       {
-        q: "Combien de places sont disponibles par groupe ?",
-        a: "10 à 15 élèves maximum par groupe, sans exception. Ce n'est pas un argument marketing — c'est une condition. Au-delà de 15, le suivi individuel disparaît. Chaque élève est connu, challengé et accompagné nommément.",
+        q: "Les groupes d'âge sont-ils stricts ?",
+        a: "Non, ils sont indicatifs. La direction place chacun selon son âge, son niveau et son aisance dans le groupe. Tu peux aussi demander un groupe plus jeune ou plus âgé.",
       },
       {
-        q: "Peut-on intégrer l'école  en cours d'année ?",
-        a: "En principe non. Les parcours annuels démarrent en septembre et construisent une progression cohérente du premier cours jusqu'au spectacle de fin d'année. Intégrer un groupe en cours de route fragiliserait à la fois l'élève et la dynamique collective. Des exceptions peuvent être étudiées au cas par cas.",
+        q: "Combien d'élèves y a-t-il par groupe ?",
+        a: "15 élèves maximum dans les parcours et en éveil musical, 20 en Stage Dancer. C'est ce qui permet de suivre chacun personnellement.",
+      },
+      {
+        q: "Peut-on intégrer l'école en cours d'année ?",
+        a: "En principe non : les parcours commencent en septembre et construisent un projet jusqu'au spectacle. Si une place se libère, on peut l'étudier au cas par cas. Écris-nous.",
       },
     ],
   },
@@ -40,24 +45,24 @@ const categories = [
     icon: "◉",
     questions: [
       {
-        q: "Quelle est la différence entre Full Artist et Comédie Musicale ?",
-        a: "Les deux parcours incluent chant, danse et théâtre, et aboutissent à un spectacle public en fin d'année. La différence est dans l'orientation : le Full Artist est centré sur la création personnelle — chaque élève construit un projet qui lui appartient, avec une forte composante studio et écriture. La Comédie Musicale est davantage axée sur un projet collectif fort, le jeu d'ensemble et l'interprétation d'un répertoire. Si tu hésites, contacte-nous — on t'aide à choisir.",
+        q: "Quelle est la différence entre les parcours ?",
+        a: "Les trois sont des parcours de création. En Full Artist, tu crées ta musique et ton univers d'artiste. En Comédie musicale, tu inventes une histoire avec ton groupe, tu l'écris et tu la joues en chantant et en dansant. En Stage Dancer, tu crées les chorégraphies des projets des Full Artist et tu danses avec eux sur scène.",
       },
       {
-        q: "Qu'est-ce que le spectacle de fin d'année exactement ?",
-        a: "Un vrai spectacle public, dans une vraie salle, devant un vrai public. Pas une démonstration de fin de trimestre ou un showcase interne. Les élèves ont imaginé et construit le spectacle tout au long de l'année — mise en scène, chorégraphie, textes, studio. Le soir de la première, c'est leur œuvre collective qu'ils défendent sur scène.",
+        q: "Qu'est-ce qui se passe en fin d'année ?",
+        a: "Deux vrais spectacles, devant un vrai public : la comédie musicale écrite et jouée par les élèves de la Comédie musicale, et un concert monté par les Full Artist avec la troupe Stage Dancer.",
       },
       {
-        q: "Est-ce que le studio d'enregistrement est inclus dans les parcours ?",
-        a: "Oui. Le studio fait partie intégrante de l'expérience. Chaque groupe produit un hymne collectif annuel. Les niveaux avancés explorent leurs propres compositions. Ce n'est pas une option payante — c'est une composante du parcours.",
+        q: "Le studio d'enregistrement est-il compris ?",
+        a: "Oui en Full Artist, avec deux interventions d'artistes invités par an. En Comédie musicale, tu peux les ajouter avec une option. Il n'est pas compris en Stage Dancer.",
       },
       {
-        q: "Y a-t-il des niveaux dans les parcours ?",
-        a: "Oui. Les parcours Full Artist et Comédie Musicale sont organisés en 4 niveaux de progression : Fondation, Développement, Production & Performance, et Autonomie. Les élèves avancent à leur rythme, mais dans un cadre structuré qui garantit une vraie progression d'une année à l'autre.",
+        q: "Peut-on suivre plusieurs parcours en même temps ?",
+        a: "Oui, si leurs horaires ne se chevauchent pas. Fais une demande par parcours, et on vérifie avec toi que les groupes sont compatibles.",
       },
       {
-        q: "Peut-on suivre plusieurs parcours en parallèle ?",
-        a: "Non. Chaque parcours demande un investissement réel — 2 heures de cours par semaine plus les répétitions et le travail personnel. Cumuler deux parcours diluerait l'engagement et la qualité du suivi. On préfère un élève pleinement investi dans un seul parcours.",
+        q: "Peut-on continuer plusieurs années ?",
+        a: "Oui. Un parcours peut se poursuivre sur un à quatre ans : le niveau et les projets évoluent avec toi.",
       },
     ],
   },
@@ -68,23 +73,23 @@ const categories = [
     questions: [
       {
         q: "Quand commencent les cours ?",
-        a: "Crea'Star ouvre en septembre 2028. Les premiers cours démarrent à cette date. Les candidatures pour l'année d'ouverture seront ouvertes officiellement en 2027. Les pré-inscrits dès maintenant seront contactés en priorité.",
+        a: "Les premiers cours ont lieu la semaine du 6 septembre 2027. Les inscriptions ouvrent le 1er avril 2027.",
       },
       {
         q: "Combien d'heures de cours par semaine ?",
-        a: "2 heures de cours par semaine, soit environ 60 heures de formation sur l'année — hors répétitions du spectacle de fin d'année. Les sessions de répétition collective s'intensifient au printemps dans les semaines qui précèdent la première.",
+        a: "Deux heures par semaine en Full Artist et en Comédie musicale, plus deux heures de travail collectif toutes les deux semaines. En Stage Dancer, c'est 1h30 par semaine.",
       },
       {
-        q: "Les cours ont-ils lieu en semaine, le week-end, ou les deux ?",
-        a: "Les horaires définitifs seront communiqués en 2027. Notre intention est de proposer des créneaux qui permettent de combiner Crea'Star avec une scolarité ou une activité professionnelle. Si tu as des contraintes particulières, note-les dans ta pré-inscription.",
+        q: "Quels sont les horaires ?",
+        a: "Les parcours ont lieu en soirée, entre 17h et 21h selon l'âge. Le jour dépend du parcours. Tous les groupes sont affichés sur la page des parcours, et les congés dans le calendrier de l'année.",
       },
       {
-        q: "Que se passe-t-il si je dois rater un cours ?",
-        a: "La vie, ça arrive. On demande un engagement sérieux — pas une présence parfaite. En cas d'absence, l'élève reste responsable de rattraper ce qui a été travaillé, avec l'aide des formateurs. Les absences répétées non justifiées peuvent compromettre la participation au spectacle de fin d'année.",
+        q: "Que se passe-t-il si je rate un cours ?",
+        a: "Ça arrive. Préviens-nous, et rattrape ce qui a été travaillé avec l'aide de tes profs. Des absences répétées sans raison peuvent compromettre ta place dans le spectacle, parce que tout le groupe compte sur toi.",
       },
       {
-        q: "Crea'Star est-il reconnu ou agréé officiellement ?",
-        a: "Crea'Star est une école artistique privée. Elle ne délivre pas de diplôme homologué par la Fédération Wallonie-Bruxelles. Ce n'est pas notre objectif — notre objectif est de former des artistes complets et confiants, capables de créer leur propre univers. Ce que les élèves retirent de l'expérience Crea'Star, c'est une progression réelle, une présence scénique et un spectacle dont ils sont fiers.",
+        q: "Crea'Star est-elle une école reconnue ?",
+        a: "Crea'Star est une école artistique privée. Elle ne délivre pas de diplôme homologué par la Fédération Wallonie-Bruxelles.",
       },
     ],
   },
@@ -94,20 +99,28 @@ const categories = [
     icon: "◇",
     questions: [
       {
-        q: "Quels sont les tarifs des parcours ?",
-        a: "Les tarifs définitifs seront publiés en 2027, en même temps que l'ouverture officielle des candidatures. Notre intention est de proposer un tarif qui reflète la qualité de l'encadrement et des espaces — tout en restant accessible. Les pré-inscrits seront informés en avant-première.",
+        q: "Combien coûtent les parcours ?",
+        a: "Le prix de l'année est affiché sur la page de chaque parcours, avec ce qu'il comprend et les options.",
       },
       {
-        q: "Y a-t-il des réductions famille ou fratrie ?",
-        a: "Oui. Des avantages sont prévus pour les familles qui inscrivent plusieurs membres. Les détails seront communiqués avec la grille tarifaire en 2027.",
+        q: "Comment se passe le paiement ?",
+        a: "Envoyer ta demande ne coûte rien. Si elle est acceptée, un acompte réserve ta place. Une fois ton groupe confirmé, tu règles le reste en 4 fois, ou en une fois avec une réduction.",
+      },
+      {
+        q: "Et si j'arrête en cours d'année ?",
+        a: "L'inscription vaut pour toute l'année, parce que chaque élève a sa place dans le projet. Tu peux arrêter à la fin de la 1re ou de la 2e période en nous prévenant par écrit. Après, l'année est due.",
+      },
+      {
+        q: "Y a-t-il une réduction pour une famille ?",
+        a: "Oui, si une autre personne de ton ménage est inscrite. Tu la demandes en complétant ton dossier, avec une composition de ménage.",
+      },
+      {
+        q: "Je n'ai pas les moyens. Est-ce que je peux quand même m'inscrire ?",
+        a: "Parles-en avec nous. La Bourse Crea'Star soutient les élèves motivés pour qui le prix serait un frein.",
       },
       {
         q: "Qu'est-ce que le statut Premium ?",
-        a: "Toute inscription à un parcours annuel inclut automatiquement le statut Premium. Il donne accès à des réductions sur la location des salles et du studio (30%), sur les cours individuels (15%) et sur les inscriptions d'autres membres de la famille (10%). C'est une façon de récompenser l'engagement des élèves qui font de Crea'Star leur enseignement artistique principal.",
-      },
-      {
-        q: "Comment fonctionne la pré-inscription ?",
-        a: "La pré-inscription permet d'exprimer ton intérêt pour un parcours et d'être contacté en priorité à l'ouverture des candidatures en 2027. Elle ne garantit pas ta place et n'implique aucun paiement. C'est simplement une façon de dire : je suis là, tenez-moi au courant.",
+        a: "Il est compris avec chaque parcours annuel : 30 % de réduction sur la location des salles et du studio, et 15 % sur les cours individuels.",
       },
     ],
   },
@@ -117,16 +130,16 @@ const categories = [
     icon: "◎",
     questions: [
       {
-        q: "Où est situé Crea'Star ?",
-        a: "L'école est situé dans le Brabant Wallon, à Braine l'Alleud. L'adresse exacte et les accès seront communiqués à l'approche de l'ouverture en 2028.",
+        q: "Où est située l'école ?",
+        a: "Grand'Route 550, 1428 Braine-l'Alleud, dans le Brabant wallon.",
       },
       {
-        q: "Peut-on louer les salles et le studio sans être élève ?",
-        a: "Oui. Les espaces de Crea'Star — salle de danse, scène polyvalente, salles individuelles et studio d'enregistrement — sont disponibles à la location pour les artistes, groupes et compagnies extérieurs. Consulte la page Location pour en savoir plus.",
+        q: "Peut-on louer une salle ou le studio sans être élève ?",
+        a: "Oui : la salle de danse, la scène, les salles individuelles et le studio d'enregistrement se louent aux artistes, groupes et compagnies. Écris-nous avec ton projet et tes dates.",
       },
       {
-        q: "Y a-t-il un parking ou comment venir ?",
-        a: "Les informations pratiques d'accès seront communiquées avec l'adresse définitive de l'école en 2027-2028.",
+        q: "Y a-t-il un parking ?",
+        a: "On détaillera l'accès en voiture et en transports ici avant la rentrée. D'ici là, écris-nous si tu as une question précise.",
       },
     ],
   },
@@ -232,7 +245,7 @@ export default function FAQPage() {
       {/* ══ CONTENU ════════════════════════════════════════════════════════ */}
       <section className="relative bg-background pb-20 md:pb-24">
         <div className="site-shell-wide px-6 md:px-10 lg:px-14">
-          <div className="grid gap-10 lg:grid-cols-[220px_1fr] lg:gap-16 lg:items-start">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16 lg:items-start">
 
             {/* ── Navigation catégories — sidebar desktop, tabs mobile ── */}
             {!isSearching && (
@@ -357,7 +370,7 @@ export default function FAQPage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(15,75,57,0.65),transparent_55%)]" />
         <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent)]" />
 
-        <div className="relative site-shell-wide px-30 py-10 md:px-10 lg:px-50 lg:py-10">
+        <div className="relative site-shell-wide px-6 py-10 md:px-10 lg:px-50 lg:py-10">
           <div className="grid gap-0 lg:grid-cols-[1fr_auto] lg:items-center">
             <div>
               <p className="text-xs uppercase tracking-[0.28em] text-white/55">

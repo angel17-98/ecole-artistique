@@ -1,3 +1,4 @@
+// app/contact/page.tsx
 "use client";
 
 import { useState } from "react";
@@ -18,9 +19,9 @@ const subjects = [
 ];
 
 const headerInfos = [
-  { label: "Adresse", value: "Grand'Route, 550", sub: "1428 Braine l'Alleud" },
+  { label: "Adresse", value: "Grand'Route, 550", sub: "1428 Braine-l'Alleud" },
   { label: "Téléphone", value: "+32 (0) 471 01 61 81", sub: "Lun–Ven, 18h–20h" },
-  { label: "Délai de réponse", value: "48h en semaine", sub: "Candidatures : 1" },
+  { label: "Délai de réponse", value: "48h en semaine", sub: "Dossiers : dans la semaine" },
   { label: "Comment écrire", value: "Via le formulaire", sub: "↓ Juste en dessous" },
 ];
 
@@ -137,8 +138,8 @@ export default function ContactPage() {
                   <div className="space-y-2">
                     {[
                       { label: "Déposer une candidature", href: "/candidature" },
-                      { label: "Voir nos parcours", href: "/cours/full-artist" },
-                      { label: "Réserver une salle ou studio", href: "/locations" },
+                      { label: "Voir nos parcours", href: "/cours/parcours" },
+                      { label: "Voir le calendrier de l'année", href: "/cours/calendrier" },
                       { label: "Consulter la FAQ", href: "/faq" },
                     ].map((link) => (
                       <Link

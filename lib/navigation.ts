@@ -44,9 +44,9 @@ export const A_PROPOS: GroupeNav[] = [
 export const COURS_COLLECTIFS: GroupeNav[] = [
   {
     liens: [
-      // Page unique des deux parcours (comparatif, 18/11). Les anciennes pages séparées
+      // Page unique des parcours (comparatif, 18/11). Les anciennes pages séparées
       // restent en ligne mais ne sont plus dans le menu.
-      { href: "/cours/parcours",         label: "Les parcours Crea'Star", description: "Full Artist et Comédie musicale", pret: true },
+      { href: "/cours/parcours",         label: "Les parcours Crea'Star", description: "Full Artist, Comédie musicale, Stage Dancer", pret: true },
       { href: "/cours/full-artist",      label: "Parcours Full Artist",      description: "Chant, écriture, studio", pret: false },
       { href: "/cours/comedie-musicale", label: "Parcours Comédie musicale", description: "Chant, danse, théâtre",  pret: false },
     ],

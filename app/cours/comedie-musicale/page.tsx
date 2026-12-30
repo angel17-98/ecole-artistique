@@ -6,5 +6,5 @@
 import { redirect } from "next/navigation";
 
 export default function ComedieMusicalePage() {
-  redirect("/cours/parcours?p=comedie-musicale");
+  redirect("/cours/parcours/comedie-musicale");
 }

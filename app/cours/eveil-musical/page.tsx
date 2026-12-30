@@ -1,3 +1,4 @@
+// app/cours/eveil-musical/page.tsx
 import Image from "next/image";
 import Link from "next/link";
 import Reveal from "../../components/Reveal";
@@ -109,7 +110,7 @@ export default function EvelMusicalPage() {
                 <div className="mt-10 flex flex-wrap gap-x-3 gap-y-2 text-sm text-white/80">
                   <span>4 à 8 ans</span>
                   <span>•</span>
-                  <span>Groupes ≤ 10 enfants</span>
+                  <span>15 enfants maximum</span>
                   <span>•</span>
                   <span>Aucun prérequis</span>
                   <span>•</span>
@@ -155,7 +156,7 @@ export default function EvelMusicalPage() {
               <div className="grid grid-cols-2 gap-4">
                 {[
                   { value: "4 à 8", label: "ans" },
-                  { value: "≤ 15", label: "enfants par groupe" },
+                  { value: "15", label: "enfants maximum par groupe" },
                   { value: "45 min", label: "par séance" },
                   { value: "0", label: "prérequis" },
                 ].map((stat) => (
@@ -302,9 +303,10 @@ export default function EvelMusicalPage() {
               <div className="space-y-3 lg:mt-[4.5rem]">
                 {[
                   { label: "Âge", value: "4 à 8 ans" },
-                  { label: "Format", value: "Groupe ≤ 15 enfants" },
+                  { label: "Format", value: "15 enfants maximum" },
                   { label: "Durée séance", value: "45 min" },
-                  { label: "Tarif", value: "500 euros / an" },
+                  { label: "Tarif", value: "500 € par an" },
+                  { label: "Quand", value: "Mercredi après-midi" },
                   { label: "Prérequis", value: "Aucun" },
                   { label: "Inscription", value: "Sur demande" },
                 ].map((item) => (

@@ -46,9 +46,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+/* 30/12/2026 : dans @layer base, cette règle ne passe plus devant les couleurs
+   données aux liens (text-white, text-primary…). Avant, un bouton-lien écrit en
+   blanc s'affichait quand même en noir. */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 img {

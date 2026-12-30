@@ -1,3 +1,4 @@
+// app/a-propos/notre-ecole/page.tsx
 "use client";
 
 import Image from "next/image";
@@ -16,8 +17,8 @@ const differentiators = [
   },
   {
     icon: "◉",
-    title: "10 à 15 élèves. Pas plus.",
-    body: "Ce n'est pas un argument marketing. C'est une condition. Au-delà de 15, le suivi individuel disparaît. Ici, chaque élève est connu, challengé et accompagné nommément — par la direction et les formateurs.",
+    title: "Des petits groupes, vraiment",
+    body: "15 élèves maximum dans les parcours de chant et de comédie musicale, 20 dans la troupe de danse. C'est ce qui permet de connaître chaque élève, de le pousser plus loin et de l'accompagner personnellement.",
     contrast: "Ailleurs : des classes de 20, 25, 30 élèves.",
   },
   {
@@ -32,7 +33,7 @@ const journeySteps = [
   {
     phase: "Septembre",
     title: "Premier cours",
-    text: "Tu intègres un groupe de 10 à 15 élèves. Chant, danse, théâtre et studio s'imbriquent dès la première semaine. Pas de mise à niveau — on démarre ensemble.",
+    text: "Tu rencontres ton groupe, 15 élèves maximum dans la plupart des parcours. Pas de mise à niveau : on démarre ensemble, et on crée dès la première semaine.",
     accent: "rgb(22,92,71)",
   },
   {
@@ -44,13 +45,13 @@ const journeySteps = [
   {
     phase: "Février – Avril",
     title: "Répétitions & studio",
-    text: "Le projet collectif s'affine. Le groupe entre en studio pour l'hymne annuel. Les répétitions scéniques commencent. Le spectacle final n'est plus une échéance — c'est une évidence.",
+    text: "Le projet s'affine. Les Full Artist entrent en studio pour enregistrer l'hymne de leur groupe. Les répétitions sur scène commencent.",
     accent: "rgb(22,92,71)",
   },
   {
-    phase: "Mai – Juin",
+    phase: "Mai",
     title: "La première",
-    text: "Un vrai spectacle, devant un vrai public, dans une vraie salle. Pas une démonstration de fin de trimestre. Une première — construite, défendue et vécue par ceux qui l'ont imaginée.",
+    text: "Une comédie musicale et un concert, devant un vrai public, défendus sur scène par celles et ceux qui les ont imaginés.",
     accent: "rgb(185,151,83)",
   },
 ];
@@ -131,7 +132,7 @@ function useCountdown(target: Date) {
 
 export default function NotreEcolePage() {
   const [activeSpace, setActiveSpace] = useState(0);
-  const opening = new Date("2028-09-01T00:00:00");
+  const opening = new Date("2027-09-06T17:00:00");
   const countdown = useCountdown(opening);
 
   return (
@@ -177,19 +178,19 @@ export default function NotreEcolePage() {
                 </Reveal>
                 <Reveal delay={2}>
                   <p className="mt-5 max-w-xl text-sm leading-7 text-white/62 sm:text-base sm:leading-8">
-                    Crea'Star ouvre en 2028 dans le Brabant Wallon — un école artistique de création musicale où scène, studio, formation et création sont réunis sous un même toit.
+                    Crea'Star ouvre en septembre 2027 à Braine-l'Alleud : une école de création musicale et scénique où la scène, le studio et les cours sont réunis sous un même toit.
                   </p>
                 </Reveal>
                 <Reveal delay={3}>
                   <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                     <Link
-                      href="/inscriptions"
+                      href="/candidature"
                       className="inline-flex items-center justify-center rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-black transition hover:bg-[rgb(var(--background-soft))]"
                     >
-                      Pré-inscription 2028
+                      S'inscrire
                     </Link>
                     <Link
-                      href="/cours"
+                      href="/cours/parcours"
                       className="inline-flex items-center justify-center rounded-full border border-white/70 bg-white/50 px-7 py-3.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/60"
                     >
                       Découvrir les cours →
@@ -204,8 +205,8 @@ export default function NotreEcolePage() {
                   <div className="grid grid-cols-2 divide-x divide-white/10">
                     <div className="divide-y divide-white/10">
                       {[
-                        { label: "Ouverture", value: "2028" },
-                        { label: "Groupes", value: "≤ 15 élèves" },
+                        { label: "Ouverture", value: "Sept. 2027" },
+                        { label: "Groupes", value: "Petits" },
                         { label: "Disciplines", value: "6" },
                       ].map((s) => (
                         <div key={s.label} className="px-5 py-4">
@@ -216,8 +217,8 @@ export default function NotreEcolePage() {
                     </div>
                     <div className="divide-y divide-white/10">
                       {[
-                        { label: "Scène finale", value: "1×/an" },
-                        { label: "Studio", value: "Inclus" },
+                        { label: "Sur scène", value: "Chaque année" },
+                        { label: "Studio", value: "Sur place" },
                         { label: "Lieu", value: "Braine l'Alleud" },
                       ].map((s) => (
                         <div key={s.label} className="px-5 py-4">
@@ -486,33 +487,33 @@ export default function NotreEcolePage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(15,75,57,0.70),transparent_50%)]" />
         <div className="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.14),transparent)]" />
 
-        <div className="relative site-shell-wide px-10 py-15 md:px-10 lg:px-20 lg:py-15">
+        <div className="relative site-shell-wide px-6 py-15 md:px-10 lg:px-20 lg:py-15">
           <div className="grid gap-0 lg:grid-cols-2 lg:items-center lg:gap-0">
 
             {/* Gauche — texte */}
             <div>
               <Reveal>
                 <p className="text-xs uppercase tracking-[0.28em] text-white/55">
-                  Ouverture · Septembre 2028
+                  Ouverture en septembre 2027
                 </p>
               </Reveal>
               <Reveal delay={1}>
                 <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-4xl lg:text-5xl">
-                  Les premières inscriptions sont ouvertes
+                  Les premiers cours commencent le 6 septembre 2027
                 </h2>
               </Reveal>
               <Reveal delay={2}>
                 <p className="mt-5 max-w-lg text-sm leading-7 text-white/75 sm:text-base sm:leading-8">
-                  Crea'Star ouvre ses portes en septembre 2028 dans le Brabant Wallon. Les groupes sont limités à 15 élèves — les candidatures seront traitées par ordre d'arrivée.
+                  Les inscriptions ouvrent le 1er avril 2027. Les groupes sont limités, et on lit chaque dossier avec attention.
                 </p>
               </Reveal>
               <Reveal delay={3}>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                   <Link
-                    href="/inscriptions"
+                    href="/candidature"
                     className="inline-flex items-center justify-center rounded-full bg-white px-7 py-3.5 text-sm font-semibold !text-[rgb(22,92,71)] transition hover:bg-white/90"
                   >
-                    Pré-inscription →
+                    S'inscrire
                   </Link>
                   <Link
                     href="/contact"
@@ -552,7 +553,7 @@ export default function NotreEcolePage() {
                 <div className="mt-8 rounded-[16px] border border-[rgba(185,151,83,0.35)] bg-[rgba(185,151,83,0.12)] px-5 py-4">
                   <p className="text-sm leading-6 text-white/90">
                     <span className="font-semibold text-[rgb(230,196,120)]">Places limitées.</span>{" "}
-                    Les groupes ne dépasseront jamais 15 élèves. Les premières candidatures seront traitées en priorité.
+                    Quand un groupe est complet, on te propose un autre horaire ou une liste d'attente.
                   </p>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+// app/cours/cours-individuels/page.tsx
 "use client";
 
 import { useState, useRef } from "react";
@@ -624,7 +625,7 @@ export default function CoursIndividuelsPage() {
                     </div>
                   </div>
                   <Link
-                    href="/login"
+                    href="/plateforme/login"
                     className="shrink-0 inline-flex items-center justify-center rounded-full border border-white/60 bg-white/50 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/40"
                   >
                     Créer mon compte →
@@ -683,13 +684,13 @@ export default function CoursIndividuelsPage() {
               <Reveal>
                 <div className="mt-12 flex flex-col gap-3 sm:flex-row">
                   <Link
-                    href="/login"
+                    href="/plateforme/login"
                     className="inline-flex items-center justify-center rounded-full bg-[rgb(22,92,71)] px-7 py-3.5 text-sm font-semibold !text-white transition hover:bg-[rgb(15,75,57)]"
                   >
                     Créer mon compte élève →
                   </Link>
                   <Link
-                    href="/login"
+                    href="/plateforme/login"
                     className="inline-flex items-center justify-center rounded-full border border-black/12 px-7 py-3.5 text-sm font-medium text-black/70 transition hover:border-black/24 hover:text-black"
                   >
                     J'ai déjà un compte — me connecter
@@ -760,7 +761,7 @@ export default function CoursIndividuelsPage() {
                     </p>
                     <div className="mt-8">
                       <Link
-                        href="/login"
+                        href="/plateforme/login"
                         className="inline-flex items-center justify-center rounded-full bg-[rgb(22,92,71)] px-7 py-3.5 text-sm font-semibold !text-white transition hover:bg-[rgb(15,75,57)]"
                       >
                         Créer mon compte →
@@ -827,14 +828,14 @@ export default function CoursIndividuelsPage() {
                       </p>
                       <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
                         <Link
-                          href="/cours/full-artist"
-                          className="inline-flex items-center justify-center rounded-full border border-black/20 px-8 py-4 text-sm font-semibold text-white/80 transition hover:border-white/40 hover:text-white"
+                          href="/cours/parcours/full-artist"
+                          className="inline-flex items-center justify-center rounded-full border border-black/20 px-8 py-4 text-sm font-semibold text-black transition hover:border-black/50"
                         >
                           Découvrir Full Artist →
                         </Link>
                         <Link
-                          href="/cours/comedie-musicale"
-                          className="inline-flex items-center justify-center rounded-full border border-black/20 px-8 py-4 text-sm font-semibold text-white/80 transition hover:border-white/40 hover:text-white"
+                          href="/cours/parcours/comedie-musicale"
+                          className="inline-flex items-center justify-center rounded-full border border-black/20 px-8 py-4 text-sm font-semibold text-black transition hover:border-black/50"
                         >
                           Découvrir Comédie Musicale →
                         </Link>
@@ -1047,4 +1048,3 @@ export default function CoursIndividuelsPage() {
     </main>
   );
 }
-

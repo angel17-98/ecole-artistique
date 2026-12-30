@@ -1,8 +1,6 @@
-"use client";
-
+// app/a-propos/notre-equipe/page.tsx
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 import Reveal from "../../components/Reveal";
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
@@ -36,19 +34,15 @@ const founders = [
   },
 ];
 
-const disciplines = ["Tous", "Chant", "Danse", "Théâtre", "Studio", "Coaching vocal", "Création"];
-
-const pedagogicalTeam = [
-  { name: "Nom Prénom 1", discipline: "Chant", detail: "Technique vocale · Interprétation", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 2", discipline: "Danse", detail: "Expression corporelle · Chorégraphie", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 3", discipline: "Théâtre", detail: "Jeu scénique · Improvisation", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 4", discipline: "Coaching vocal", detail: "Voix · Présence · Performance", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 5", discipline: "Studio", detail: "Enregistrement · Production", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 6", discipline: "Création", detail: "Écriture · Composition", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 7", discipline: "Danse", detail: "Mouvement · Énergie scénique", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 8", discipline: "Théâtre", detail: "Présence · Émotion · Jeu", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 9", discipline: "Coaching vocal", detail: "Technique · Souffle · Justesse", image: "/equipe/avatar.jpg" },
-  { name: "Nom Prénom 10", discipline: "Chant", detail: "Interprétation · Style · Authenticité", image: "/equipe/avatar.jpg" },
+/** Les profils de l'équipe pédagogique. À remplacer par les vraies fiches des
+ *  profs (photo, nom, présentation) dès qu'elles existent. */
+const recherches = [
+  { discipline: "Chant", detail: "Technique vocale et interprétation" },
+  { discipline: "Danse", detail: "Chorégraphie, tous styles" },
+  { discipline: "Théâtre et impro", detail: "Jeu, présence, expression corporelle" },
+  { discipline: "Écriture et composition", detail: "Textes, mélodies, univers" },
+  { discipline: "Mise en scène", detail: "Construction du spectacle, coaching scénique" },
+  { discipline: "Studio", detail: "Enregistrement et production" },
 ];
 
 const principles = [
@@ -72,12 +66,6 @@ const principles = [
 // ─── PAGE ────────────────────────────────────────────────────────────────────
 
 export default function NotreEquipePage() {
-  const [activeFilter, setActiveFilter] = useState("Tous");
-
-  const filtered = activeFilter === "Tous"
-    ? pedagogicalTeam
-    : pedagogicalTeam.filter((m) => m.discipline === activeFilter);
-
   return (
     <main className="min-h-screen text-foreground">
 
@@ -253,76 +241,24 @@ export default function NotreEquipePage() {
                 Formateurs
               </p>
               <h2 className="mt-4 text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-4xl lg:text-5xl">
-                L'équipe pédagogique
+                L&apos;équipe pédagogique se construit
               </h2>
-              <p className="mt-4 max-w-8xl text-sm leading-7 text-black/58 sm:text-base">
-                Des intervenants actifs dans leur discipline, qui apportent à chaque cours
-                une expérience de terrain et une exigence artistique réelle.
+              <p className="mt-4 max-w-2xl text-base leading-7 text-black/65">
+                On choisit des artistes actifs dans leur discipline, qui enseignent ce qu&apos;ils pratiquent.
+                On te les présentera ici avant la rentrée de septembre 2027.
               </p>
             </div>
           </Reveal>
 
-          {/* Filtres par discipline */}
-          <div className="mb-8 flex flex-wrap gap-2">
-            {disciplines.map((d) => (
-              <button
-                key={d}
-                onClick={() => setActiveFilter(d)}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                  activeFilter === d
-                    ? "bg-[rgb(22,92,71)] text-white"
-                    : "border border-black/10 bg-white text-black/60 hover:border-primary/30 hover:text-primary"
-                }`}
-              >
-                {d}
-              </button>
+          <ul className="grid gap-x-8 border-t border-black/12 sm:grid-cols-2">
+            {recherches.map((r) => (
+              <li key={r.discipline} className="border-b border-black/12 py-5">
+                <h3 className="text-xl font-semibold">{r.discipline}</h3>
+                <p className="mt-1 text-base text-black/65">{r.detail}</p>
+              </li>
             ))}
-          </div>
+          </ul>
 
-          {/* Grille formateurs */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {filtered.map((member, index) => (
-              <Reveal key={member.name + member.discipline} delay={(index % 3) as 0 | 1 | 2}>
-                <article className="group overflow-hidden rounded-[24px] border border-black/6 bg-white shadow-[0_6px_24px_rgba(16,16,16,0.05)] transition hover:-translate-y-1 hover:border-primary/18 hover:shadow-[0_14px_40px_rgba(22,92,71,0.08)]">
-                  {/* Photo portrait */}
-                  <div className="relative aspect-[3/4] w-full overflow-hidden">
-                    <Image
-                      src={member.image}
-                      alt={`${member.name} — ${member.discipline}`}
-                      fill
-                      unoptimized
-                      className="object-cover object-center transition duration-700 group-hover:scale-[1.04]"
-                      sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                    />
-                    {/* Tag discipline flottant */}
-                    <div className="absolute bottom-3 left-3">
-                      <span className="inline-block rounded-full border border-white/20 bg-black/52 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-white backdrop-blur-sm">
-                        {member.discipline}
-                      </span>
-                    </div>
-                  </div>
-                  {/* Info */}
-                  <div className="p-5">
-                    <h3 className="font-semibold leading-snug">{member.name}</h3>
-                    <p className="mt-1 text-xs leading-5 text-black/50">{member.detail}</p>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
-          </div>
-
-          {/* Note "en cours de recrutement" */}
-          <Reveal>
-            <div className="mt-10 rounded-[18px] border border-primary/12 bg-white/60 px-6 py-5">
-              <p className="text-sm leading-6 text-black/56">
-                <span className="font-semibold text-primary">L'équipe continue de se construire.</span>{" "}
-                Crea'Star recrute des intervenants passionnés et actifs dans leur discipline pour compléter l'équipe à l'ouverture en 2028.{" "}
-                <Link href="/contact" className="font-medium text-primary underline underline-offset-2 hover:no-underline">
-                  Contactez-nous →
-                </Link>
-              </p>
-            </div>
-          </Reveal>
         </div>
       </section>
 
@@ -344,7 +280,7 @@ export default function NotreEquipePage() {
                     Tu veux faire partie de l'équipe ?
                   </h2>
                   <p className="mt-4 max-w-4xl text-sm leading-7 text-black/60 sm:text-base">
-                    Crea'Star cherche des artistes-formateurs pour rejoindre le projet à l'ouverture en 2028. Si tu as une pratique active et l'envie d'accompagner des élèves, parle-nous de toi.
+                    On cherche des artistes-formateurs pour la rentrée de septembre 2027. Si tu as une pratique active et l'envie d'accompagner des élèves, parle-nous de toi.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-stretch">

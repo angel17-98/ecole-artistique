@@ -500,7 +500,6 @@ function Legende() {
     { rendu: <span className="w-3.5 text-center text-[10px] font-bold" style={{ color: OR }}>B</span>, label: "Semaine B · sessions des groupes jeu./ven." },
     { rendu: <span className="h-3.5 w-3.5 rounded-[4px]" style={{ background: OR }} />, label: "Spectacle" },
     { rendu: <span className="h-3.5 w-3.5 rounded-[4px]" style={{ background: VERT }} />, label: "Début / fin des cours" },
-    { rendu: <span className="flex h-3.5 w-3.5 items-start"><span className="mt-[1px] h-[2px] w-full rounded-full" style={{ background: "rgba(84,132,170,0.7)" }} /></span>, label: "Mois d'essai" },
   ];
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -574,9 +573,9 @@ export default function CalendrierPublic({
               <div className="mt-10 grid grid-cols-2 border-t border-black/8 lg:grid-cols-4">
                 {[
                   { val: `${annee.semaines.length}`, label: "semaines de cours", sous: periodeTexte(annee.debut, annee.fin) },
-                  { val: `${annee.periodes.length}`, label: "périodes", sous: "une par module Full Artist" },
+                  { val: `${annee.periodes.length}`, label: "périodes", sous: "entre deux congés scolaires" },
                   { val: sessionsParGroupe !== null ? `${sessionsParGroupe}` : "—", label: "sessions collectives", sous: "par groupe d'âge, 1 semaine sur 2" },
-                  { val: spectacle ? dateCourte(spectacle.date_debut) : "Juin", label: "spectacle de fin d'année", sous: spectacle?.description ?? "" },
+                  { val: spectacle ? dateCourte(spectacle.date_debut) : "Juin", label: "premier spectacle", sous: spectacle?.description ?? "" },
                 ].map((s, i) => (
                   <div key={s.label} className={`border-b border-black/8 py-5 ${i % 2 === 0 ? "pr-5" : "pl-5 lg:pl-6"} lg:border-r lg:px-6 lg:first:pl-0 lg:last:border-r-0`}>
                     <p className="text-3xl font-semibold tracking-tight text-primary">{s.val}</p>
@@ -603,7 +602,7 @@ export default function CalendrierPublic({
                 </h2>
                 <p className="mt-4 text-sm leading-7 text-black/60 sm:text-base">
                   Lundi ou jeudi pour la Comédie musicale, mardi ou vendredi pour le Full Artist. <br />
-                  L'ouverture des deux jours par parcours dépendra du nombre d'inscriptions. Les groupes seront validés avant le paiement annuel / trimestriel.
+                  L'ouverture des deux jours dépend du nombre d'inscriptions. Ton groupe est confirmé avant que tu paies le solde de l'année.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -635,7 +634,7 @@ export default function CalendrierPublic({
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {[
                 { titre: "2 heures consécutives par semaine", texte: "Chaque groupe possède 2 heures de cours techniques par semaine selon le parcours choisi." },
-                { titre: "Sessions de travail collectives", texte: "Une semaine sur deux, Comédie musicale et Full Artist du même âge préparent ensemble leurs projets annuels et/ou spectacle. Semaine A : groupes du lundi et du mardi. Semaine B : groupes du jeudi et du vendredi." },
+                { titre: "Sessions de travail collectives", texte: "Une semaine sur deux, les groupes Comédie musicale et Full Artist travaillent sur leurs spectacles, les ados d'un côté et les adultes de l'autre. Semaine A : groupes du lundi et du mardi. Semaine B : groupes du jeudi et du vendredi." },
                 { titre: "Flexibilité des créneaux", texte: "Si un créneau manque d'inscriptions, deux jours du même programme peuvent être regroupés en un seul. Selon tes disponibilités reçues lors de ta candidature, nous trouverons une solution ensemble ou nous procèderons à un éventuel remboursement si aucune solution n'est possible. " },
               ].map((b) => (
                 <div key={b.titre} className="rounded-[20px] bg-white/70 px-5 py-5" style={{ border: "1px solid rgba(0, 0, 0, 0.05)" }}>
@@ -655,12 +654,11 @@ export default function CalendrierPublic({
             <div className="mb-8 max-w-8xl">
               <Surtitre>Le calendrier de l'année</Surtitre>
               <h2 className="mt-4 text-3xl font-semibold leading-tight tracking-tight text-balance sm:text-4xl">
-                {annee ? `${annee.periodes.length} périodes, ${annee.periodes.length} modules, un spectacle` : "Le calendrier arrive bientôt"}
+                {annee ? "L'année, période par période" : "Le calendrier arrive bientôt"}
               </h2>
               {annee && (
                 <p className="mt-4 text-sm leading-7 text-black/60 sm:text-base">
-                  Les congés scolaires découpent l'année en périodes de 6 à 7 semaines. <br />
-                  Chaque période correspond à un module Full Artist, avec son certificat, ou à un cycle chant, danse et théâtre en Comédie musicale.
+                  Les congés scolaires découpent l'année en périodes de 6 à 7 semaines.
                 </p>
               )}
             </div>
@@ -751,11 +749,11 @@ export default function CalendrierPublic({
         <div className="relative site-shell-wide flex flex-col gap-6 px-6 py-14 md:px-10 lg:flex-row lg:items-center lg:justify-between lg:px-14 lg:py-16">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Un créneau te convient ?</h2>
-            <p className="mt-2 text-sm text-white/60">Dépose ta candidature : tu choisis tes jours possibles dès le formulaire.</p>
+            <p className="mt-2 text-sm text-white/60">Dans le formulaire, tu coches tous les groupes où tu peux venir.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link href="/plateforme/inscription" className="inline-flex items-center justify-center rounded-full border !border-white/25 px-6 py-3 bg-white text-l font-medium ttext-white transition hover:bg-white/80">
-              Inscriptions
+            <Link href="/candidature" className="inline-flex items-center justify-center rounded-full border !border-white/25 px-6 py-3 bg-white text-base font-semibold text-black transition hover:bg-white/80">
+              S'inscrire
             </Link>
           </div>
         </div>
