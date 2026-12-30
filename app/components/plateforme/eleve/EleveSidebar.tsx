@@ -12,7 +12,7 @@ import {
 
 const NAV = [
   //Première ligne doit avoir exact: true
-  { href: "/plateforme/direction", icon: LayoutDashboard, label: "Accueil", exact: true },
+  { href: "/plateforme/dashboard", icon: LayoutDashboard, label: "Accueil", exact: true },
   { href: "/plateforme/planning",   icon: CalendarDays,    label: "Planning" },
   { href: "/plateforme/dossier",    icon: FolderOpen,      label: "Dossier" },
   { href: "/plateforme/mon-compte", icon: UserCircle,      label: "Compte" },
