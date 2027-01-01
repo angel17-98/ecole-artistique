@@ -57,10 +57,10 @@ const ESPACES: { titre: string; sous: string; couleur: string; fond: string; lie
     ],
   },
   {
-    titre: "Communication & offres", sous: "Annonces, stages, workshops", couleur: "rgb(170,85,60)", fond: "rgb(249,239,235)",
+    titre: "Communication", sous: "Annonces et demandes du site", couleur: "rgb(170,85,60)", fond: "rgb(249,239,235)",
     liens: [
       { href: "/plateforme/direction/communication", icon: Megaphone, label: "Envoyer un mail", sub: "Annonces et newsletters" },
-      { href: "/plateforme/direction/offres", icon: Sparkles, label: "Offres & stages", sub: "Stages, workshops, demandes reçues" },
+      { href: "/plateforme/direction/offres", icon: Sparkles, label: "Demandes reçues", sub: "À prévenir, demandes de place" },
     ],
   },
 ];

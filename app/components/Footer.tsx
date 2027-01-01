@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import {
-  A_PROPOS, COURS_COLLECTIFS, LIENS_DIRECTS, LIENS_LEGAUX, LIEN_INSCRIPTION,
+  A_PROPOS, LIENS_DIRECTS, LIENS_LEGAUX, LIEN_INSCRIPTION,
   groupesPrets, liensPrets, type LienNav,
 } from "@/lib/navigation";
 
@@ -28,10 +28,7 @@ function Colonne({ titre, liens }: { titre: string; liens: LienNav[] }) {
 
 export default function Footer() {
   const aPropos = groupesPrets(A_PROPOS).flatMap((g) => g.liens);
-  const notreOffre = [
-    ...groupesPrets(COURS_COLLECTIFS).flatMap((g) => g.liens),
-    ...liensPrets(LIENS_DIRECTS),
-  ];
+  const notreOffre = liensPrets(LIENS_DIRECTS);
   const legaux = liensPrets(LIENS_LEGAUX);
 
   return (
@@ -64,8 +61,8 @@ export default function Footer() {
           </div>
 
           <div className="grid grid-cols-2 gap-10">
-            <Colonne titre="À propos" liens={aPropos} />
-            <Colonne titre="Notre offre" liens={notreOffre} />
+            <Colonne titre="L'école" liens={aPropos} />
+            <Colonne titre="Nos cours" liens={notreOffre} />
           </div>
 
           <div className="text-sm text-white/62 lg:text-right">

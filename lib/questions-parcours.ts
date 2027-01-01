@@ -5,7 +5,7 @@
 import { A_PROPOS } from "@/lib/navigation";
 
 export interface QuestionParcours { question: string; reponse: string; lien?: { href: string; label: string } }
-export interface ReglagesPrix { acompte: number; enUneFois: number; menage: number }
+export interface ReglagesPrix { acompte: number; enUneFois: number; menage: number; premium: number }
 
 /** Mène à la page Bourse dès qu'elle existe, à la page Contact en attendant */
 export const lienBourse = () =>
@@ -28,5 +28,6 @@ export const questionsCours = (r: ReglagesPrix, c: { annuel: boolean; minimum: b
     ? `En ligne, au choix : en une fois avec ${r.enUneFois} % de réduction, ou en 4 fois. Dans ce cas, tu paies le premier quart à l'inscription et les trois autres avant les périodes de cours suivantes.`
     : "En ligne et en une fois, au moment de l'inscription." },
   ...(c.minimum ? [{ question: "Et s'il n'y a pas assez d'inscrits ?", reponse: "Le minimum pour ouvrir et le jour de la décision sont indiqués avec les horaires. Si le minimum n'est pas atteint ce jour-là, on te prévient et on te rembourse en entier." }] : []),
+  { question: "Et si je ne peux plus venir ?", reponse: "Une inscription payée n'est pas remboursable. Si ta situation est exceptionnelle, écris à la direction : elle regarde chaque demande.", lien: { href: "/contact", label: "Nous écrire" } },
   { question: "Je n'ai pas les moyens : est-ce que je peux quand même m'inscrire ?", reponse: "Parles-en avec nous avant de t'inscrire : on cherche une solution ensemble.", lien: { href: "/contact", label: "Nous écrire" } },
 ];

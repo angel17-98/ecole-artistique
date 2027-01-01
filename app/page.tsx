@@ -1,7 +1,7 @@
 // app/page.tsx
 // Accueil (refait le 30/12/2026), pensé comme un programme de saison : la scène,
 // les parcours en affiches, les vraies dates de l'année, le lieu, puis le reste.
-// Les parcours viennent de Direction → Parcours & groupes (textes : onglet Page publique), les dates de
+// Parcours, cours et ateliers viennent de Direction → Parcours, cours et ateliers, les dates de
 // Direction → Calendrier : rien à changer ici quand un prix ou une date bouge.
 
 import Image from "next/image";
@@ -10,16 +10,19 @@ import Panneau from "@/app/components/Panneau";
 import Reveal from "@/app/components/Reveal";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
-import { parcoursPublics } from "@/lib/parcours-public";
+import { agesCours, quandCours } from "@/lib/cours-public";
+import { coursPublics, parcoursPublics } from "@/lib/parcours-public";
 import type { EvenementCalendrier } from "@/lib/calendrier";
 
 export const dynamic = "force-dynamic";
 
 
-const AUTRES_OFFRES = [
-  { href: "/cours/eveil-musical", photo: "/offres/eveil-musical.jpg", fond: "rgb(244,234,212)", encre: "rgb(16,16,16)", titre: "Éveil musical", texte: "De 4 à 8 ans, le mercredi après-midi. La musique par le jeu, sans solfège." },
-  { href: "/cours/cours-individuels", photo: "/offres/cours-individuels.jpg", fond: "rgb(22,92,71)", encre: "white", titre: "Cours individuels", texte: "Seul·e avec un·e prof, à ton rythme et sur tes objectifs." },
-  { href: "/stages", photo: "/hero-studio-4.jpg", fond: "rgb(11,34,26)", encre: "white", titre: "Stages & workshops", texte: "Quelques heures ou quelques jours pour essayer, progresser, rencontrer." },
+// Les ambiances des grandes cartes « En ce moment », l'une après l'autre
+const AMBIANCES = [
+  { fond: "rgb(244,234,212)", encre: "rgb(16,16,16)" },
+  { fond: "rgb(22,92,71)", encre: "white" },
+  { fond: "rgb(222,234,226)", encre: "rgb(16,16,16)" },
+  { fond: "rgb(11,34,26)", encre: "white" },
 ];
 
 const LIEU = [
@@ -34,8 +37,9 @@ const jourMois = (iso: string) =>
 const annee = (iso: string) => iso.slice(0, 4);
 
 export default async function HomePage() {
-  const [parcours, { data }] = await Promise.all([
+  const [parcours, cours, { data }] = await Promise.all([
     parcoursPublics(),
+    coursPublics(),
     supabaseAdmin.from("calendrier_evenements").select("type, date_debut, date_fin")
       .eq("visible", true).in("type", ["debut_cours", "fin_cours", "spectacle"]).order("date_debut"),
   ]);
@@ -58,6 +62,19 @@ export default async function HomePage() {
     { quand: "Toute l'année", titre: "On écrit, on répète, on enregistre", texte: "Cours chaque semaine, travail collectif toutes les deux semaines, studio et artistes invités." },
     spectacle ? { quand: jourMois(spectacle), an: annee(spectacle), titre: "Le rideau se lève", texte: "Une comédie musicale et un concert, créés par les élèves, devant un vrai public." } : null,
   ].filter((x) => x !== null) as { quand: string; an?: string; titre: string; texte: string }[];
+
+  // Trois cours ou ateliers au plus, puis les cours individuels, toujours là
+  const enCeMoment: { href: string; titre: string; texte: string; infos?: string; photo: string; cadrage: string }[] = [
+    ...cours.slice(0, 3).map((c) => {
+      const ages = agesCours(c).texte;
+      return {
+        href: `/cours/ateliers/${c.slug}`, titre: c.nom, texte: c.page.accroche.trim(),
+        infos: [ages.charAt(0).toUpperCase() + ages.slice(1), quandCours(c)].filter(Boolean).join(". "),
+        photo: c.page.photo, cadrage: c.page.cadrage,
+      };
+    }),
+    { href: "/cours/cours-individuels", titre: "Cours individuels", texte: "Seul·e avec un·e prof, à ton rythme et sur tes objectifs.", photo: "/offres/cours-individuels.jpg", cadrage: "center" },
+  ];
 
   return (
     <main className="min-h-screen text-foreground">
@@ -142,26 +159,33 @@ export default async function HomePage() {
         </div>
       </Panneau>
 
-      {/* ══ LES AUTRES COURS ═════════════════════════════════════════════════ */}
+      {/* ══ EN CE MOMENT ═════════════════════════════════════════════════════ */}
       <Panneau ton="clair">
-        <Reveal><h2 className="max-w-4xl text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">Les autres cours et ateliers</h2></Reveal>
+        <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h2 className="max-w-4xl text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">{cours.length ? "En ce moment à Crea'Star" : "Et aussi à Crea'Star"}</h2>
+          <Link href="/cours/ateliers" className="shrink-0 text-lg font-semibold text-[var(--accent)] underline underline-offset-4">Tous les cours et ateliers</Link>
+        </Reveal>
         <ul className="mt-12 space-y-8 lg:space-y-10">
-          {AUTRES_OFFRES.map((o, i) => (
-            <li key={o.href}>
-              <Reveal effet={i % 2 ? "droite" : "gauche"}>
-              <Link href={o.href} className="group grid overflow-hidden rounded-[28px] shadow-[0_24px_44px_-22px_rgba(5,12,9,0.45)] outline-offset-4 md:min-h-[380px] md:grid-cols-2" style={{ background: o.fond, color: o.encre }}>
-                <span className="flex flex-col p-7 sm:p-10 lg:p-12">
-                  <span className="titre text-3xl leading-tight sm:text-5xl">{o.titre}</span>
-                  <span className="mt-4 max-w-md text-lg leading-8">{o.texte}</span>
-                  <span className="mt-7 self-start rounded-full bg-white px-6 py-3 text-base font-semibold text-black md:mt-auto">Découvrir</span>
-                </span>
-                <span className={`relative block min-h-[200px] overflow-hidden ${i % 2 ? "md:order-first" : ""}`}>
-                  <Image src={o.photo} alt="" fill unoptimized className="object-cover transition duration-700 group-hover:scale-105" />
-                </span>
-              </Link>
-              </Reveal>
-            </li>
-          ))}
+          {enCeMoment.map((o, i) => {
+            const a = AMBIANCES[i % AMBIANCES.length];
+            return (
+              <li key={o.href}>
+                <Reveal effet={i % 2 ? "droite" : "gauche"}>
+                  <Link href={o.href} className="group grid overflow-hidden rounded-[28px] shadow-[0_24px_44px_-22px_rgba(5,12,9,0.45)] outline-offset-4 md:min-h-[380px] md:grid-cols-2" style={{ background: a.fond, color: a.encre }}>
+                    <span className="flex flex-col p-7 sm:p-10 lg:p-12">
+                      <span className="titre text-3xl leading-tight sm:text-5xl">{o.titre}</span>
+                      {o.texte && <span className="mt-4 max-w-md text-lg leading-8">{o.texte}</span>}
+                      {o.infos && <span className="mt-4 max-w-md text-base font-semibold leading-7">{o.infos}</span>}
+                      <span className="mt-7 self-start rounded-full bg-white px-6 py-3 text-base font-semibold text-black md:mt-auto">Découvrir</span>
+                    </span>
+                    <span className={`relative block min-h-[200px] overflow-hidden ${i % 2 ? "md:order-first" : ""}`}>
+                      <Image src={o.photo} alt="" fill unoptimized className="object-cover transition duration-700 group-hover:scale-105" style={{ objectPosition: o.cadrage }} />
+                    </span>
+                  </Link>
+                </Reveal>
+              </li>
+            );
+          })}
         </ul>
       </Panneau>
 

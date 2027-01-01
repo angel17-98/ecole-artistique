@@ -117,6 +117,27 @@ const DEPART: Record<string, Partial<PageParcours>> = {
   },
 };
 
+// Repris de l'ancienne page Éveil musical (01/01/2027)
+DEPART["eveil-musical"] = {
+  blocs: blocs("programme", "experiences", "video"),
+  accroche: "Découvrir la musique, le rythme et l'expression par le jeu, sans solfège et sans pression.",
+  photo: "/offres/eveil-musical.jpg",
+  titrePresentation: "Une première aventure artistique",
+  presentation: "L'éveil musical installe chez l'enfant un rapport naturel, joyeux et confiant à la musique, au rythme et à l'expression de soi.\n\nTout passe par le jeu, l'imitation et le mouvement. L'enfant écoute, ressent, imite, invente, sans jamais avoir l'impression d'être évalué ou comparé.",
+  etapesTitre: "Ce qu'on explore ensemble",
+  etapes: [
+    { titre: "Écouter", texte: "Percussions corporelles, instruments simples, comptines rythmées : l'enfant explore les sons avec curiosité." },
+    { titre: "Bouger", texte: "La musique se ressent dans le corps avant de se comprendre. On travaille le tempo et la coordination en jouant." },
+    { titre: "Chanter", texte: "Chansons, rondes, jeux vocaux : chanter ensemble donne confiance et apprend à écouter les autres." },
+    { titre: "Créer", texte: "Petites improvisations et mélodies inventées : un espace de liberté, pas un cours de solfège déguisé." },
+  ],
+  questions: [
+    { question: "Mon enfant doit-il savoir lire ?", reponse: "Non. Tout passe par l'oral, le jeu et l'imitation." },
+    { question: "Les parents restent-ils pendant le cours ?", reponse: "Cela dépend de l'âge. Pour les plus petits, la présence d'un parent peut être encouragée. On te le précise à l'inscription." },
+    { question: "Et après l'éveil musical ?", reponse: "C'est une porte d'entrée naturelle vers un parcours Full Artist ou Comédie musicale, dès l'âge requis." },
+  ],
+};
+
 /** La page d'un parcours jamais publiée : contenu de départ, sinon ce que dit sa fiche */
 export function pageDeDepart(p: { slug: string; accroche: string | null; description: string | null }): PageParcours {
   const d = DEPART[p.slug];

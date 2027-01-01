@@ -412,7 +412,7 @@ function FicheParcours({ valeur, criteres, reductionUnique, fermer, enregistrer 
               <div><label className={etiquette}>Ouverture le</label><input type="date" className={champ} value={v.inscriptions_debut ?? ""} onChange={(e) => maj({ inscriptions_debut: e.target.value || null })} /></div>
               <div><label className={etiquette}>Clôture le (facultatif)</label><input type="date" className={champ} value={v.inscriptions_fin ?? ""} onChange={(e) => maj({ inscriptions_fin: e.target.value || null })} /></div>
             </div>
-            <Interrupteur titre="Affiché sur le site" aide={cours ? "Dans la liste des cours et ateliers, dès que cette page sera en ligne" : "Page des parcours et formulaire d'inscription"} valeur={!!v.visible_site} onChange={(b) => maj({ visible_site: b })} />
+            <Interrupteur titre="Affiché sur le site" aide={cours ? "Dans la liste des cours et ateliers, et sur l'accueil" : "Page des parcours et formulaire d'inscription"} valeur={!!v.visible_site} onChange={(b) => maj({ visible_site: b })} />
           </div>
         </Carte>
 

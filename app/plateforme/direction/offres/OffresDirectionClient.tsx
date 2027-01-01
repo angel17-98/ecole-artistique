@@ -1,8 +1,8 @@
 "use client";
 // app/plateforme/direction/offres/OffresDirectionClient.tsx
-// Espace direction → Offres (13/11/2026).
-//   Onglet « Offres »           : créer, modifier, masquer, supprimer les offres de /stages
-//   Onglet « Demandes reçues »  : liste d'intérêt, demandes d'inscription, liste d'attente
+// Espace direction → Demandes reçues (13/11/2026) : à prévenir, demandes de place,
+// idées de cours. Les stages et workshops se créent depuis le 01/01/2027 dans
+// Parcours, cours et ateliers ; l'onglet des anciennes offres n'apparaît que s'il en reste.
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -24,12 +24,6 @@ const versBrouillon = (o: Offre): Brouillon => ({
   prix: o.prix === null ? "" : String(o.prix),
   places_restantes: o.places_restantes === null ? "" : String(o.places_restantes),
 });
-
-const NOUVELLE: Brouillon = {
-  type: "stage", titre: "", description: null, public_vise: null,
-  date_debut: new Date().toISOString().slice(0, 10), date_fin: null, horaires: null,
-  prix: "", places_restantes: "", inscriptions: "bientot", lien_inscription: null, image_url: null, visible: true,
-};
 
 async function appeler(corps: object) {
   const r = await fetch("/api/direction/offres", {
@@ -220,13 +214,12 @@ export default function OffresDirectionClient({
 }: { offres: Offre[]; demandes: Demande[]; ongletInitial: "offres" | "demandes" }) {
   const router = useRouter();
   const [onglet, setOnglet] = useState(ongletInitial);
-  const [nouvelle, setNouvelle] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [filtreOffre, setFiltreOffre] = useState<string>("toutes");
   const [masquerTraitees, setMasquerTraitees] = useState(true);
   const [copie, setCopie] = useState(false);
 
-  const fini = () => { setErreur(null); setNouvelle(false); router.refresh(); };
+  const fini = () => { setErreur(null); router.refresh(); };
 
   const parOffre = useMemo(() => {
     const m = new Map<string, number>();
@@ -238,10 +231,11 @@ export default function OffresDirectionClient({
   const passees = offres.filter((o) => !estAVenir(o));
   const nonTraitees = demandes.filter((d) => !d.traite).length;
 
-  // Filtre des demandes : par offre, ou « général » (sans offre)
+  // Filtre des demandes : par sujet (un parcours, un cours, une idée…)
+  const sujets = [...new Set(demandes.map((d) => d.offre_titre).filter((t): t is string => !!t))].sort((a, b) => a.localeCompare(b, "fr"));
   const demandesFiltrees = demandes.filter((d) =>
     (!masquerTraitees || !d.traite) &&
-    (filtreOffre === "toutes" || (filtreOffre === "general" ? !d.offre_id : d.offre_id === filtreOffre))
+    (filtreOffre === "toutes" || d.offre_titre === filtreOffre)
   );
 
   const copierEmails = async () => {
@@ -260,17 +254,17 @@ export default function OffresDirectionClient({
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-black/35">Direction</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-black">Offres · Stages & Workshops</h1>
-          <p className="mt-1 text-sm text-black/50">Stages, masterclass, workshops et modules à la carte affichés sur la page publique.</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-black">Demandes reçues</h1>
+          <p className="mt-1 text-sm text-black/50">Les personnes à prévenir, les demandes de place et les idées de cours envoyées depuis le site.</p>
         </div>
-        <Link href="/stages" target="_blank" className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-black/70 transition hover:border-black/20">
+        <Link href="/cours/ateliers" target="_blank" className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-black/70 transition hover:border-black/20">
           <ExternalLink size={14} /> Voir la page publique
         </Link>
       </div>
 
-      <div className="mb-5 inline-flex rounded-full border border-black/10 bg-white p-1">
+      {offres.length > 0 && <div className="mb-5 inline-flex rounded-full border border-black/10 bg-white p-1">
         {([
-          { id: "offres", label: `Offres (${aVenir.length})` },
+          { id: "offres", label: `Anciennes offres (${offres.length})` },
           { id: "demandes", label: `Demandes reçues${nonTraitees ? ` · ${nonTraitees} à traiter` : ""}` },
         ] as const).map((o) => (
           <button key={o.id} onClick={() => setOnglet(o.id)}
@@ -279,7 +273,7 @@ export default function OffresDirectionClient({
             {o.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {erreur && <p className="mb-4 rounded-[12px] bg-red-50 px-4 py-3 text-sm text-red-700">{erreur}</p>}
 
@@ -287,22 +281,15 @@ export default function OffresDirectionClient({
       {onglet === "offres" && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-8xl text-sm leading-6 text-black/50">
-              Une offre disparaît toute seule de la page publique après son dernier jour. Sans lien d'inscription, le bouton ouvre le formulaire du site
-              et les demandes arrivent dans l'onglet « Demandes reçues ».
+            <p className="max-w-3xl rounded-[16px] px-5 py-4 text-sm leading-6" style={{ background: "rgb(246,237,216)", color: "rgb(90,64,16)" }}>
+              Ces offres ne sont plus affichées sur le site. Les stages et workshops se créent maintenant dans{" "}
+              <Link href="/plateforme/direction/parcours" className="font-semibold underline">Parcours, cours et ateliers</Link> : recrée là-bas celles que tu veux garder.
             </p>
-            {!nouvelle && (
-              <button onClick={() => setNouvelle(true)} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white" style={{ background: VERT }}>
-                <Plus size={14} /> Nouvelle offre
-              </button>
-            )}
           </div>
 
-          {nouvelle && <FicheOffre key="nouvelle" initial={NOUVELLE} nbDemandes={0} ouverteParDefaut onFini={fini} onErreur={setErreur} />}
-
-          {aVenir.length === 0 && !nouvelle && (
+          {aVenir.length === 0 && (
             <p className="rounded-[16px] border border-dashed border-black/12 bg-white px-6 py-10 text-center text-sm text-black/45">
-              Aucune offre à venir. La page publique affiche « Les premiers stages arrivent bientôt ».
+              Aucune offre à venir.
             </p>
           )}
           <div className="space-y-2">
@@ -330,8 +317,7 @@ export default function OffresDirectionClient({
           <div className="flex flex-wrap items-center gap-3">
             <select className="w-auto max-w-full rounded-[10px] border border-black/10 bg-white px-3 py-2 text-[13px] text-black outline-none focus:border-[rgb(22,92,71)]/50" value={filtreOffre} onChange={(e) => setFiltreOffre(e.target.value)}>
               <option value="toutes">Toutes les demandes</option>
-              <option value="general">Intérêt général (modules à la carte)</option>
-              {offres.map((o) => <option key={o.id} value={o.id}>{o.titre}</option>)}
+              {sujets.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <label className="flex items-center gap-2 text-sm text-black/55">
               <input type="checkbox" checked={masquerTraitees} onChange={(e) => setMasquerTraitees(e.target.checked)} className="accent-[rgb(22,92,71)]" />

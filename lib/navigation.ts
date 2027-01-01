@@ -21,11 +21,12 @@ export interface GroupeNav {
   liens: LienNav[];
 }
 
-// ─── À PROPOS ────────────────────────────────────────────────────────────────
+// ─── L'ÉCOLE ────────────────────────────────────────────────────────────────
 
 export const A_PROPOS: GroupeNav[] = [
   {
     liens: [
+      { href: "/cours/calendrier",      label: "Calendrier de l'année", description: "Horaires, congés, spectacle", pret: true },
       { href: "/a-propos/notre-ecole",  label: "Notre école",  pret: true },
       { href: "/a-propos/notre-equipe", label: "Notre équipe", pret: true },
       { href: "/bourse",                label: "La Bourse Crea'Star", description: "Soutenir les talents motivés", pret: false },
@@ -37,40 +38,15 @@ export const A_PROPOS: GroupeNav[] = [
   },
 ];
 
-// ─── COURS COLLECTIFS ────────────────────────────────────────────────────────
-// Les cours annuels peuvent changer d'une année à l'autre : on modifie
-// simplement la liste du groupe « Cours annuels ».
-
-export const COURS_COLLECTIFS: GroupeNav[] = [
-  {
-    liens: [
-      // Page unique des parcours (comparatif, 18/11). Les anciennes pages séparées
-      // restent en ligne mais ne sont plus dans le menu.
-      { href: "/cours/parcours",         label: "Les parcours Crea'Star", description: "Full Artist, Comédie musicale, Stage Dancer", pret: true },
-      { href: "/cours/full-artist",      label: "Parcours Full Artist",      description: "Chant, écriture, studio", pret: false },
-      { href: "/cours/comedie-musicale", label: "Parcours Comédie musicale", description: "Chant, danse, théâtre",  pret: false },
-    ],
-  },
-  {
-    titre: "Cours annuels",
-    liens: [
-      { href: "/cours/eveil-musical", label: "Éveil musical",       description: "4 à 8 ans",  pret: true },
-      { href: "/cours/initiation",    label: "Initiation aux parcours", description: "8 à 12 ans", pret: false },
-    ],
-  },
-  {
-    liens: [
-      { href: "/cours/calendrier", label: "Calendrier de l'année", description: "Horaires, congés, spectacle", pret: true },
-    ],
-  },
-];
-
-// ─── ENTRÉES DIRECTES DU MENU ────────────────────────────────────────────────
+// ─── ENTRÉES DIRECTES DU MENU (01/01/2027) ───────────────────────────────────
+// Éveil, initiation, modules, stages et workshops n'ont plus leur lien ici : ils
+// se créent dans l'espace direction et apparaissent dans « Cours et ateliers ».
 
 export const LIENS_DIRECTS: LienNav[] = [
-  { href: "/cours/cours-individuels", label: "Cours individuels",  pret: true },
-  { href: "/stages",                  label: "Stages & Workshops", pret: true },
-  { href: "/locations",               label: "Location",           pret: false },
+  { href: "/cours/parcours",          label: "Les parcours",      pret: true },
+  { href: "/cours/ateliers",          label: "Cours et ateliers", pret: true },
+  { href: "/cours/cours-individuels", label: "Cours individuels", pret: true },
+  { href: "/locations",               label: "Location",          pret: false },
 ];
 
 /** Bouton « S'inscrire » toujours visible */

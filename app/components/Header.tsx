@@ -1,7 +1,7 @@
 "use client";
 // app/components/Header.tsx
 // Menu du site public — refonte du 18/11/2026.
-//   À propos ▾ · Cours collectifs ▾ · Cours individuels · Stages & Workshops · Location
+//   Les parcours · Cours et ateliers · Cours individuels · Location · L'école ▾
 //   + bouton « S'inscrire » toujours visible.
 // Les liens viennent de lib/navigation.ts (les pages pas encore créées y sont cachées).
 
@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/plateforme/supabase/client";
 import {
-  A_PROPOS, COURS_COLLECTIFS, LIENS_DIRECTS, LIEN_INSCRIPTION,
+  A_PROPOS, LIENS_DIRECTS, LIEN_INSCRIPTION,
   groupesPrets, liensPrets, estActif,
   type GroupeNav,
 } from "@/lib/navigation";
@@ -150,7 +150,6 @@ export default function Header() {
   const pathname = usePathname() ?? "";
 
   const aPropos = groupesPrets(A_PROPOS);
-  const coursCollectifs = groupesPrets(COURS_COLLECTIFS);
   const liensDirects = liensPrets(LIENS_DIRECTS);
 
   // ── Auth state + récupération du rôle ──────────────────
@@ -242,11 +241,10 @@ export default function Header() {
 
             {/* Nav desktop */}
             <nav aria-label="Menu principal" className="hidden items-center gap-5 lg:flex xl:gap-7">
-              <DesktopDropdown label="À propos" groupes={aPropos} pathname={pathname} />
-              <DesktopDropdown label="Cours collectifs" groupes={coursCollectifs} pathname={pathname} />
               {liensDirects.map((l) => (
                 <NavLink key={l.href} href={l.href} label={l.label} actif={estActif(pathname, l.href)} />
               ))}
+              <DesktopDropdown label="L'école" groupes={aPropos} pathname={pathname} />
             </nav>
 
             {/* Actions */}
@@ -318,9 +316,8 @@ export default function Header() {
                 {LIEN_INSCRIPTION.label}
               </Link>
 
-              <MobileGroup titre="Cours collectifs" groupes={coursCollectifs} pathname={pathname} onNavigate={fermer} />
-              <MobileGroup titre="Autres formats" groupes={[{ liens: liensDirects }]} pathname={pathname} onNavigate={fermer} />
-              <MobileGroup titre="À propos" groupes={aPropos} pathname={pathname} onNavigate={fermer} />
+              <MobileGroup titre="Nos cours" groupes={[{ liens: liensDirects }]} pathname={pathname} onNavigate={fermer} />
+              <MobileGroup titre="L'école" groupes={aPropos} pathname={pathname} onNavigate={fermer} />
 
               <div className="pt-2">
                 {user ? (

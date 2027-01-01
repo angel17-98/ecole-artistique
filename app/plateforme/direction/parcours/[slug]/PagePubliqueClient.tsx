@@ -105,7 +105,7 @@ export default function PagePubliqueClient({ id, slug, nom, type, couleur, optio
 
   const apercu = async () => {
     const onglet = window.open("", "_blank"); // ouvert tout de suite, sinon le navigateur le bloque
-    if (await enregistrer()) { if (onglet) onglet.location.href = `/cours/parcours/${slug}?apercu=1`; }
+    if (await enregistrer()) { if (onglet) onglet.location.href = `/cours/${cours ? "ateliers" : "parcours"}/${slug}?apercu=1`; }
     else { onglet?.close(); dire(false, "Le brouillon n'a pas pu être enregistré. Vérifie ta connexion."); }
   };
 

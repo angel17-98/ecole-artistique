@@ -3,9 +3,9 @@
 // montre. Les infos pratiques viennent de Direction → Parcours & groupes, les
 // textes de son onglet « Page publique » (table catalogue_pages).
 // Un parcours apparaît s'il est « affiché sur le site ». Les cours et ateliers
-// (01/01/2027) auront leur propre liste sur le site à la prochaine livraison.
+// (01/01/2027) ont leur propre liste : coursPublics().
 
-import { accepteCandidatures, estCours, etatInscriptions, type GroupeCatalogue, type OptionParcours, type ParcoursCatalogue } from "@/lib/catalogue";
+import { accepteCandidatures, estCours, etatInscriptions, jourBelge, type GroupeCatalogue, type OptionParcours, type ParcoursCatalogue } from "@/lib/catalogue";
 import { chargerGroupes, chargerParcours } from "@/lib/catalogue-serveur";
 import { normaliserPage, type PageParcours } from "@/lib/page-parcours";
 import { pageDeDepart } from "@/lib/page-parcours-depart";
@@ -57,6 +57,25 @@ export async function parcoursPublics(): Promise<ParcoursPublic[]> {
   return parcours
     .filter((p) => p.visible_site && p.type === "annuel_candidature")
     .map((p) => versPublic(p, groupes, pages[p.id]?.publie ? normaliserPage(pages[p.id].publie) : pageDeDepart(p)));
+}
+
+/**
+ * Les cours et ateliers du site. Un stage ou un module déjà commencé n'est plus
+ * proposé ; quand toutes ses dates sont passées, il quitte la liste tout seul.
+ * Ordre : inscriptions ouvertes d'abord, puis celui de la direction.
+ */
+export async function coursPublics(): Promise<ParcoursPublic[]> {
+  const [parcours, groupes, pages] = await Promise.all([chargerParcours(), chargerGroupes(), chargerPages()]);
+  const jour = jourBelge();
+  const rang = { ouvert: 0, bientot: 1, ferme: 2 };
+  return parcours
+    .filter((p) => p.visible_site && estCours(p.type))
+    .filter((p) => {
+      const dates = groupes.filter((g) => g.parcours_id === p.id && g.date_debut);
+      return dates.length === 0 || dates.some((g) => g.date_debut! >= jour);
+    })
+    .map((p) => versPublic(p, groupes.filter((g) => !g.date_debut || g.date_debut >= jour), pages[p.id]?.publie ? normaliserPage(pages[p.id].publie) : pageDeDepart(p)))
+    .sort((a, b) => rang[a.etat] - rang[b.etat]);
 }
 
 /** Pour la direction : le brouillon d'un parcours, même s'il est masqué sur le site */

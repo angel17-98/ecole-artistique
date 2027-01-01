@@ -1,6 +1,7 @@
 // app/plateforme/direction/offres/page.tsx
-// Espace direction → Offres : stages, masterclass, workshops, modules à la carte
-// et demandes reçues (13/11/2026). L'accès est déjà réservé à la direction par
+// Espace direction → Demandes reçues (13/11/2026). Depuis le 01/01/2027, stages et
+// workshops se créent dans Parcours, cours et ateliers ; les anciennes offres
+// restent consultables ici. L'accès est déjà réservé à la direction par
 // app/plateforme/direction/layout.tsx.
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
@@ -32,7 +33,7 @@ export default async function OffresDirectionPage({
     <OffresDirectionClient
       offres={(offres ?? []) as Offre[]}
       demandes={(demandes ?? []) as Demande[]}
-      ongletInitial={params?.onglet === "demandes" ? "demandes" : "offres"}
+      ongletInitial={params?.onglet === "offres" ? "offres" : "demandes"}
     />
   );
 }

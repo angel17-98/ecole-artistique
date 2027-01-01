@@ -314,7 +314,7 @@ export default function CalendrierDirectionClient({
             <p className="max-w-8xl text-sm leading-6 text-black/50">
               <strong className="text-black/65">Congé</strong> et <strong className="text-black/65">jour férié</strong> suppriment les cours de ces jours-là.
               Les semaines A/B, les périodes et le nombre de séances se recalculent automatiquement. <br />
-              Le calendrier ne montre que l'année des parcours. Stages, masterclass, workshops et modules à la carte se gèrent dans <Link href="/plateforme/direction/offres" className="font-semibold underline">Offres</Link>.
+              Le calendrier ne montre que l'année des parcours. Cours, modules, stages et workshops se gèrent dans <Link href="/plateforme/direction/parcours" className="font-semibold underline">Parcours, cours et ateliers</Link>.
             </p>
             {!nouvelEvenement && (
               <button

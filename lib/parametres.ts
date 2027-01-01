@@ -31,7 +31,11 @@ export const PARAMETRES: DefinitionParametre[] = [
   },
   {
     cle: "reduction_menage_pourcentage", label: "Réduction membres du ménage", unite: "%", min: 0, max: 50, defaut: 10,
-    aide: "Appliquée quand tu valides un justificatif de composition de ménage dans une fiche candidature.",
+    aide: "Appliquée quand tu valides un justificatif de composition de ménage dans une fiche candidature. Parcours seulement.",
+  },
+  {
+    cle: "reduction_premium_cours", label: "Réduction Premium sur les cours et ateliers", unite: "%", min: 0, max: 50, defaut: 15,
+    aide: "Pour les élèves inscrits dans un parcours, sur les cours à l'année, modules, stages et workshops. 0 = pas de réduction.",
   },
 ];
 
