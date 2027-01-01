@@ -3,7 +3,7 @@
 // au navigateur et au serveur. Les données vivent dans catalogue_parcours et
 // catalogue_groupes, gérées dans Direction → Parcours & groupes.
 
-export type TypeParcours = "annuel_candidature" | "annuel_direct" | "stage" | "atelier";
+export type TypeParcours = "annuel_candidature" | "annuel_direct" | "module" | "stage" | "atelier";
 export type EtatInscriptions = "fermees" | "bientot" | "ouvertes";
 
 export interface OptionParcours { cle: string; libelle: string; prix: number }
@@ -50,14 +50,34 @@ export interface GroupeCatalogue {
   ouvert: boolean;
   archive: boolean;
   ordre: number;
+  // Cours et ateliers (01/01/2027)
+  /** Stage ou workshop : des dates précises, et non un jour chaque semaine */
+  ponctuel: boolean;
+  /** Stage, workshop ou module : premier et dernier jour, « AAAA-MM-JJ » */
+  date_debut: string | null;
+  date_fin: string | null;
+  /** Module : nombre de séances */
+  seances: number | null;
+  /** Nombre d'inscrits pour ouvrir, et jour où l'école décide. Affichés sur le site. */
+  minimum: number | null;
+  decision_le: string | null;
 }
 
 export const TYPES_PARCOURS: Record<TypeParcours, { label: string; aide: string }> = {
   annuel_candidature: { label: "Annuel sur candidature", aide: "Dossier complet, puis acceptation par la direction" },
-  annuel_direct:      { label: "Annuel, inscription directe", aide: "Pas de sélection : la place est prise à l'inscription" },
-  stage:              { label: "Stage", aide: "Quelques jours, dates fixes" },
-  atelier:            { label: "Atelier", aide: "Format court ou ponctuel" },
+  annuel_direct:      { label: "Cours à l'année", aide: "Chaque semaine, payable en 4 fois" },
+  module:             { label: "Module", aide: "Quelques semaines, payé en une fois" },
+  stage:              { label: "Stage", aide: "Plusieurs jours d'affilée" },
+  atelier:            { label: "Workshop", aide: "Une séance ou une journée" },
 };
+
+// ─── COURS ET ATELIERS (01/01/2027) ──────────────────────────────────────────
+// Tout ce qui n'est pas un parcours : pas de dossier, la famille choisit et paie.
+
+export const TYPES_COURS: TypeParcours[] = ["annuel_direct", "module", "stage", "atelier"];
+export const estCours = (t: TypeParcours) => t !== "annuel_candidature";
+/** Stage et workshop : des dates précises au lieu d'un jour chaque semaine */
+export const estPonctuel = (t: TypeParcours) => t === "stage" || t === "atelier";
 
 export const ETATS_INSCRIPTIONS: Record<EtatInscriptions, { label: string; couleur: string; fond: string }> = {
   fermees:  { label: "Fermées",  couleur: "rgba(0,0,0,0.5)", fond: "rgba(0,0,0,0.05)" },
@@ -103,9 +123,27 @@ export function agesTexte(min: number | null, max: number | null, surNiveau = fa
   return surNiveau && min !== null ? `${base} (plus jeune sur niveau)` : base;
 }
 
+const jourMois = (iso: string, mois: "long" | "short", annee = false) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: mois, ...(annee ? { year: "numeric" as const } : {}), timeZone: "UTC" }).replace(/^1 /, "1er ");
+
+/** « 5 au 9 juillet 2027 », « 5 juillet 2027 », ou en court « 5 – 9 juil. » */
+export function datesTexte(debut: string, fin: string | null, court = false): string {
+  if (!fin || fin === debut) return jourMois(debut, court ? "short" : "long", !court);
+  const memeMois = debut.slice(0, 7) === fin.slice(0, 7);
+  const d = memeMois ? jourMois(debut, "long").split(" ")[0] : jourMois(debut, court ? "short" : "long", !court && debut.slice(0, 4) !== fin.slice(0, 4));
+  return `${d} ${court ? "–" : "au"} ${jourMois(fin, court ? "short" : "long", !court)}`;
+}
+
+/** Jour de la semaine d'une date, 1 = lundi */
+export const jourDeLaDate = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() || 7;
+
+/** « Mardi », ou les dates pour un stage ou un workshop */
+export const quandGroupe = (g: { jour: number; ponctuel?: boolean; date_debut?: string | null; date_fin?: string | null }) =>
+  g.ponctuel && g.date_debut ? datesTexte(g.date_debut, g.date_fin ?? null) : JOURS[g.jour - 1];
+
 /** « Mardi · 12 à 15 ans » ou le nom donné au groupe */
-export function nomGroupe(g: Pick<GroupeCatalogue, "nom" | "jour" | "age_min" | "age_max">): string {
-  return g.nom?.trim() || `${JOURS[g.jour - 1]} · ${agesTexte(g.age_min, g.age_max)}`;
+export function nomGroupe(g: Pick<GroupeCatalogue, "nom" | "jour" | "age_min" | "age_max"> & Partial<Pick<GroupeCatalogue, "ponctuel" | "date_debut" | "date_fin">>): string {
+  return g.nom?.trim() || `${quandGroupe(g)} · ${agesTexte(g.age_min, g.age_max)}`;
 }
 
 export const horaireGroupe = (g: Pick<GroupeCatalogue, "heure_debut" | "heure_fin">) => `${heureTexte(g.heure_debut)} – ${heureTexte(g.heure_fin)}`;
@@ -123,7 +161,7 @@ export const JOURS_ID = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "sam
 /** « FA · Mardi 17h – 19h · 12 à 15 ans » (ou le nom donné au groupe) */
 export function libelleGroupeComplet(g: GroupeCatalogue, p?: Pick<ParcoursCatalogue, "abreviation" | "nom"> | null): string {
   const quoi = g.nom?.trim() || agesTexte(g.age_min, g.age_max);
-  return `${p ? `${p.abreviation || p.nom} · ` : ""}${JOURS[g.jour - 1]} ${horaireGroupe(g)} · ${quoi}`;
+  return `${p ? `${p.abreviation || p.nom} · ` : ""}${quandGroupe(g)} ${horaireGroupe(g)} · ${quoi}`;
 }
 
 /** L'âge entre-t-il dans les bornes (bornes vides = pas de limite) ? */

@@ -13,7 +13,7 @@ export default async function PagePubliquePage({ params }: { params: Promise<{ s
   const b = await brouillonParcours(slug);
   if (!b) notFound();
   return (
-    <PagePubliqueClient key={b.id} id={b.id} slug={slug} nom={b.parcours.nom} couleur={b.parcours.couleur}
+    <PagePubliqueClient key={b.id} id={b.id} slug={slug} nom={b.parcours.nom} type={b.parcours.type} couleur={b.parcours.couleur}
       options={b.parcours.options.map((o) => o.libelle)} nbGroupes={b.parcours.groupes.length}
       visible={b.visible} publieLe={b.publieLe} aPublier={b.aPublier} initiale={b.parcours.page} />
   );

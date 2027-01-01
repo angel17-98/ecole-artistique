@@ -6,7 +6,7 @@ import { CRITERES_BASE, type Critere, type GroupeCatalogue, type ParcoursCatalog
 
 export const COLONNES_PARCOURS =
   "id, slug, nom, abreviation, type, accroche, description, prix, options, acompte, age_min, age_max, age_sur_niveau, evaluations, video_requise, video_consigne, visible_site, inscriptions, inscriptions_debut, inscriptions_fin, couleur, ordre, archive";
-export const COLONNES_GROUPE = "id, parcours_id, nom, jour, heure_debut, heure_fin, age_min, age_max, tranche, capacite, ouvert, archive, ordre";
+export const COLONNES_GROUPE = "id, parcours_id, nom, jour, heure_debut, heure_fin, age_min, age_max, tranche, capacite, ouvert, archive, ordre, ponctuel, date_debut, date_fin, seances, minimum, decision_le";
 
 /** Tous les critères d'auto-évaluation, archivés compris (un parcours peut encore en utiliser un) */
 export async function chargerCriteres(): Promise<Critere[]> {
@@ -29,7 +29,11 @@ export function versParcours(r: any, criteres: Critere[]): ParcoursCatalogue {
 }
 
 export function versGroupe(r: any): GroupeCatalogue {
-  return { ...r, heure_debut: String(r.heure_debut).slice(0, 5), heure_fin: String(r.heure_fin).slice(0, 5) };
+  const date = (d: unknown) => (d ? String(d).slice(0, 10) : null);
+  return {
+    ...r, heure_debut: String(r.heure_debut).slice(0, 5), heure_fin: String(r.heure_fin).slice(0, 5),
+    date_debut: date(r.date_debut), date_fin: date(r.date_fin), decision_le: date(r.decision_le),
+  };
 }
 
 /** Tous les parcours (archives comprises si demandé), triés */
@@ -43,8 +47,11 @@ export async function chargerParcours(avecArchives = false): Promise<ParcoursCat
 export async function chargerGroupes(avecArchives = false): Promise<GroupeCatalogue[]> {
   let q = supabaseAdmin.from("catalogue_groupes").select(COLONNES_GROUPE).order("jour").order("heure_debut").order("ordre");
   if (!avecArchives) q = q.eq("archive", false);
-  const { data } = await q;
-  return ((data ?? []) as any[]).map(versGroupe);
+  const { data, error } = await q;
+  if (error) console.error("Lecture des groupes error (migration-cours-ateliers lancée ?):", error);
+  // Les stages et workshops par date, le reste par jour de la semaine
+  return ((data ?? []) as any[]).map(versGroupe)
+    .sort((a, b) => (a.ponctuel && b.ponctuel ? (a.date_debut ?? "").localeCompare(b.date_debut ?? "") : 0));
 }
 
 /** Un parcours par son slug (celui stocké dans candidatures.parcours) */

@@ -48,6 +48,8 @@ export const BLOCS: Record<TypeBloc, { label: string; aide: string }> = {
   questions:    { label: "Questions fréquentes", aide: "Tes questions s'affichent avant les questions communes à tous les parcours (âge, paiement, Bourse…)." },
 };
 export const TYPES_BLOC = Object.keys(BLOCS) as TypeBloc[];
+/** Un cours ou un atelier n'a ni programme sur 4 ans, ni expériences (01/01/2027) */
+export const BLOCS_COURS: TypeBloc[] = ["presentation", "etapes", "video", "horaires", "prix", "questions"];
 
 export const STATUTS_EXPERIENCE: Record<StatutExperience, { label: string; couleur: string; fond: string }> = {
   compris:      { label: "Compris cette année", couleur: "rgb(22,92,71)", fond: "rgb(227,240,233)" },

@@ -1,4 +1,3 @@
-
 "use client";
 // app/plateforme/direction/AccueilDirectionClient.tsx
 // Accueil de la direction (03/12/2026). Voir page.tsx pour le détail.
@@ -36,7 +35,7 @@ const ESPACES: { titre: string; sous: string; couleur: string; fond: string; lie
   {
     titre: "Inscriptions", sous: "De la demande à l'élève inscrit·e", couleur: "rgb(22,92,71)", fond: "rgb(239,244,239)",
     liens: [
-      { href: "/plateforme/direction/parcours", icon: BookOpen, label: "Parcours & groupes", sub: "Prix, dossier, ouverture, groupes" },
+      { href: "/plateforme/direction/parcours", icon: BookOpen, label: "Parcours, cours et ateliers", sub: "Prix, ouverture, groupes, pages du site" },
       { href: "/plateforme/direction/candidatures", icon: FileText, label: "Candidatures", sub: "Dossiers, acceptation, remises", badge: (c) => c.aExaminer },
       { href: "/plateforme/direction/groupes", icon: Layers, label: "Groupes", sub: "Placer et confirmer les élèves", badge: (c) => c.jourAChoisir + c.groupesAConfirmer },
       { href: "/plateforme/direction/paiements", icon: Wallet, label: "Paiements", sub: "Acomptes, soldes, retards", badge: (c) => c.paiementsEnRetard, urgent: true },

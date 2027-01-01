@@ -7,8 +7,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, CheckCircle2, ExternalLink, ImagePlus, Plus, Trash2, XCircle } from "lucide-react";
+import { estCours, estPonctuel, TYPES_PARCOURS, type TypeParcours } from "@/lib/catalogue";
 import {
-  anneeEcrite, ANNEES_MAX, anneeVide, BLOCS, CADRAGES, lecteurVideo, scolaireSuivante, STATUTS_EXPERIENCE,
+  anneeEcrite, ANNEES_MAX, anneeVide, BLOCS, BLOCS_COURS, CADRAGES, lecteurVideo, scolaireSuivante, STATUTS_EXPERIENCE,
   type AnneeProgramme, type PageParcours, type StatutExperience, type TypeBloc,
 } from "@/lib/page-parcours";
 import { appeler, boutonPrincipal, boutonSecondaire, Carte, champ, etiquette, VERT } from "../../planning/EditeurSeance";
@@ -37,8 +38,8 @@ const deplacer = <T,>(liste: T[], i: number, pas: number): T[] => {
   return l;
 };
 
-export default function PagePubliqueClient({ id, slug, nom, couleur, options, nbGroupes, visible, publieLe, aPublier, initiale }: {
-  id: string; slug: string; nom: string; couleur: string; options: string[]; nbGroupes: number;
+export default function PagePubliqueClient({ id, slug, nom, type, couleur, options, nbGroupes, visible, publieLe, aPublier, initiale }: {
+  id: string; slug: string; nom: string; type: TypeParcours; couleur: string; options: string[]; nbGroupes: number;
   visible: boolean; publieLe: string | null; aPublier: boolean; initiale: PageParcours;
 }) {
   const [page, setPage] = useState(initiale);
@@ -50,6 +51,15 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
   const derniere = useRef(initiale);
   const sauvee = useRef(initiale);
   const file = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Un cours ou un atelier n'a pas tous les blocs d'un parcours (01/01/2027)
+  const cours = estCours(type);
+  const montres = page.blocs.filter((b) => !cours || BLOCS_COURS.includes(b.type));
+  const libelleBloc = (t: TypeBloc) => (t === "horaires" && estPonctuel(type) ? "Dates" : BLOCS[t].label);
+  const bouger = (i: number, pas: number) => {
+    const ordre = deplacer(montres, i, pas);
+    maj({ blocs: [...ordre, ...page.blocs.filter((b) => !montres.includes(b))] });
+  };
 
   const dire = (ok: boolean, msg: string) => { setToast({ ok, msg }); setTimeout(() => setToast(null), 4000); };
 
@@ -109,7 +119,7 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
         const aJour = p === derniere.current;
         if (aJour) setEnr("ok");
         setPublie({ le: d.publie_at, aFaire: !aJour });
-        dire(true, visible ? "Page publiée sur le site" : "Page publiée. Elle s'affichera quand le parcours sera « affiché sur le site ».");
+        dire(true, visible ? "Page publiée sur le site" : "Page publiée. Elle s'affichera quand la fiche sera « affichée sur le site ».");
       } catch (e) { dire(false, e instanceof Error ? e.message : "Publication impossible"); }
     });
     file.current = suite;
@@ -120,7 +130,7 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
   const etat = [
     enr === "erreur" ? "Brouillon non enregistré, vérifie ta connexion." : enr === "attente" ? "Enregistrement du brouillon…" : "Brouillon enregistré.",
     publie.aFaire ? (publie.le ? "Des changements attendent d'être publiés." : "Cette page n'a pas encore été publiée d'ici.") : `En ligne depuis le ${dateHeure(publie.le!)}.`,
-    !visible ? "Le parcours est masqué sur le site." : "",
+    !visible ? cours ? "Ce cours est masqué sur le site." : "Le parcours est masqué sur le site." : "",
   ].filter(Boolean).join(" ");
 
   return (
@@ -132,9 +142,10 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
         </div>
       )}
 
-      <Link href={`/plateforme/direction/parcours?p=${slug}`} className="text-sm font-medium underline-offset-4 hover:underline" style={{ color: VERT }}>Parcours & groupes</Link>
+      <Link href={`/plateforme/direction/parcours?p=${slug}`} className="text-sm font-medium underline-offset-4 hover:underline" style={{ color: VERT }}>Parcours, cours et ateliers</Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
+          {cours && <p className="text-sm font-medium text-black/60">{TYPES_PARCOURS[type].label}</p>}
           <h1 className="text-3xl font-semibold tracking-tight text-black">{nom}</h1>
           <p role="status" className="mt-2 text-sm leading-6" style={{ color: enr === "erreur" ? "rgb(180,35,35)" : "rgba(0,0,0,0.6)" }}>{etat}</p>
         </div>
@@ -146,7 +157,7 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
         </div>
       </div>
 
-      <nav aria-label="Ce parcours" className="mt-6 flex gap-7 border-b border-black/10">
+      <nav aria-label={cours ? "Ce cours" : "Ce parcours"} className="mt-6 flex gap-7 border-b border-black/10">
         <Link href={`/plateforme/direction/parcours?p=${slug}`} className="pb-3 text-sm font-medium text-black/60 transition hover:text-black">Infos pratiques</Link>
         <span aria-current="page" className="-mb-px border-b-[3px] pb-3 text-sm font-semibold text-black" style={{ borderColor: VERT }}>Page publique</span>
       </nav>
@@ -160,16 +171,16 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
             <li className="border-b border-black/5" style={{ background: choix === "entete" ? "rgb(233,242,237)" : "white" }}>
               <button onClick={() => setChoix("entete")} aria-pressed={choix === "entete"} className={`w-full py-3.5 pl-11 pr-3 text-left text-sm ${choix === "entete" ? "font-semibold" : ""}`}>Photo et accroche</button>
             </li>
-            {page.blocs.map((b, i) => {
-              const nomBloc = BLOCS[b.type].label;
+            {montres.map((b, i) => {
+              const nomBloc = libelleBloc(b.type);
               return (
                 <li key={b.type} className="flex items-center border-b border-black/5 last:border-0" style={{ background: choix === b.type ? "rgb(233,242,237)" : "white" }}>
                   <input type="checkbox" checked={b.visible} aria-label={`Afficher « ${nomBloc} » sur la page`} className="ml-4 h-4 w-4 shrink-0" style={{ accentColor: VERT }}
                     onChange={(e) => maj({ blocs: page.blocs.map((x) => (x.type === b.type ? { ...x, visible: e.target.checked } : x)) })} />
                   <button onClick={() => setChoix(b.type)} aria-pressed={choix === b.type}
                     className={`min-w-0 flex-1 py-3.5 pl-3 text-left text-sm ${choix === b.type ? "font-semibold" : ""} ${b.visible ? "text-black" : "text-black/55"}`}>{nomBloc}</button>
-                  <button onClick={() => maj({ blocs: deplacer(page.blocs, i, -1) })} disabled={i === 0} aria-label={`Monter « ${nomBloc} »`} className="p-2 text-black/50 hover:text-black disabled:opacity-20"><ArrowUp size={15} /></button>
-                  <button onClick={() => maj({ blocs: deplacer(page.blocs, i, 1) })} disabled={i === page.blocs.length - 1} aria-label={`Descendre « ${nomBloc} »`} className="mr-1 p-2 text-black/50 hover:text-black disabled:opacity-20"><ArrowDown size={15} /></button>
+                  <button onClick={() => bouger(i, -1)} disabled={i === 0} aria-label={`Monter « ${nomBloc} »`} className="p-2 text-black/50 hover:text-black disabled:opacity-20"><ArrowUp size={15} /></button>
+                  <button onClick={() => bouger(i, 1)} disabled={i === montres.length - 1} aria-label={`Descendre « ${nomBloc} »`} className="mr-1 p-2 text-black/50 hover:text-black disabled:opacity-20"><ArrowDown size={15} /></button>
                 </li>
               );
             })}
@@ -181,7 +192,7 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
           {choix !== "entete" && !page.blocs.find((b) => b.type === choix)?.visible && (
             <p className="rounded-[14px] px-4 py-3 text-sm" style={{ background: "rgb(246,237,216)", color: "rgb(100,72,20)" }}>Ce bloc est caché. Coche-le à gauche pour l&apos;afficher sur la page.</p>
           )}
-          {choix === "entete" && <Entete page={page} maj={maj} nom={nom} erreur={(m) => dire(false, m)} />}
+          {choix === "entete" && <Entete page={page} maj={maj} nom={nom} cours={cours} erreur={(m) => dire(false, m)} />}
           {choix === "presentation" && <Presentation page={page} maj={maj} />}
           {choix === "programme" && <Programme page={page} maj={maj} couleur={couleur} />}
           {choix === "etapes" && (
@@ -221,24 +232,26 @@ export default function PagePubliqueClient({ id, slug, nom, couleur, options, nb
             </Carte>
           )}
           {choix === "horaires" && (
-            <Carte titre={BLOCS.horaires.label} sous={BLOCS.horaires.aide}>
+            <Carte titre={libelleBloc("horaires")} sous={cours ? "Rempli tout seul avec les groupes ou les dates ouverts." : BLOCS.horaires.aide}>
               <p className="text-sm leading-6 text-black/70">
-                {nbGroupes ? `${nbGroupes} groupe${nbGroupes > 1 ? "s" : ""} ouvert${nbGroupes > 1 ? "s" : ""} en ce moment.` : "Aucun groupe ouvert : la page dira que les horaires arrivent."}{" "}
-                <Link href={`/plateforme/direction/parcours?p=${slug}`} className="font-semibold underline underline-offset-4" style={{ color: VERT }}>Gérer les groupes</Link>
+                {estPonctuel(type)
+                  ? nbGroupes ? `${nbGroupes} date${nbGroupes > 1 ? "s" : ""} ouverte${nbGroupes > 1 ? "s" : ""} en ce moment.` : "Aucune date ouverte : la page dira que les dates arrivent."
+                  : nbGroupes ? `${nbGroupes} groupe${nbGroupes > 1 ? "s" : ""} ouvert${nbGroupes > 1 ? "s" : ""} en ce moment.` : "Aucun groupe ouvert : la page dira que les horaires arrivent."}{" "}
+                <Link href={`/plateforme/direction/parcours?p=${slug}`} className="font-semibold underline underline-offset-4" style={{ color: VERT }}>{estPonctuel(type) ? "Gérer les dates" : "Gérer les groupes"}</Link>
               </p>
             </Carte>
           )}
           {choix === "prix" && (
             <Carte titre={BLOCS.prix.label} sous={BLOCS.prix.aide}>
               <div className="space-y-4">
-                <Ligne label="Précision sous le prix (facultatif)" value={page.prixNote} max={200} placeholder="ex. Studio et artistes invités compris" onChange={(prixNote) => maj({ prixNote })} />
+                <Ligne label="Précision sous le prix (facultatif)" value={page.prixNote} max={200} placeholder={cours ? "ex. Matériel compris" : "ex. Studio et artistes invités compris"} onChange={(prixNote) => maj({ prixNote })} />
                 {options.length > 0 && <Zone label={`Ce que comprend l'option « ${options[0]} »`} value={page.optionTexte} max={500} onChange={(optionTexte) => maj({ optionTexte })} />}
                 <Link href={`/plateforme/direction/parcours?p=${slug}`} className="inline-block text-sm font-semibold underline underline-offset-4" style={{ color: VERT }}>Modifier le prix ou les options</Link>
               </div>
             </Carte>
           )}
           {choix === "questions" && (
-            <Carte titre={BLOCS.questions.label} sous={BLOCS.questions.aide}>
+            <Carte titre={BLOCS.questions.label} sous={cours ? "Tes questions s'affichent avant les questions communes (inscription, paiement, minimum d'inscrits)." : BLOCS.questions.aide}>
               <Liste nom="question" liste={page.questions} max={20} vide={{ question: "", reponse: "" }} onChange={(questions) => maj({ questions })}
                 rendu={(q, m) => <>
                   <Ligne label="Question" value={q.question} max={200} onChange={(question) => m({ question })} />
@@ -293,7 +306,7 @@ function Liste<T extends object>({ nom, liste, vide, max, onChange, rendu }: {
 
 interface PropsBloc { page: PageParcours; maj: (p: Partial<PageParcours>) => void }
 
-function Entete({ page, maj, nom, erreur }: PropsBloc & { nom: string; erreur: (m: string) => void }) {
+function Entete({ page, maj, nom, cours, erreur }: PropsBloc & { nom: string; cours: boolean; erreur: (m: string) => void }) {
   const [envoi, setEnvoi] = useState(false);
   const fichier = useRef<HTMLInputElement>(null);
   const envoyer = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -313,7 +326,7 @@ function Entete({ page, maj, nom, erreur }: PropsBloc & { nom: string; erreur: (
   };
   return (
     <>
-      <Carte titre="Photo et accroche" sous="Le haut de la page, et l'affiche du parcours sur l'accueil.">
+      <Carte titre="Photo et accroche" sous={cours ? "Le haut de la page, et la vignette dans la liste des cours et ateliers." : "Le haut de la page, et l'affiche du parcours sur l'accueil."}>
         <div className="space-y-4">
           <div className="relative aspect-[16/7] overflow-hidden rounded-[16px] bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -336,13 +349,13 @@ function Entete({ page, maj, nom, erreur }: PropsBloc & { nom: string; erreur: (
           <Ligne label={`Complément du titre (facultatif) : « ${nom}, … »`} value={page.sousTitre} max={60} placeholder="ex. la troupe" onChange={(sousTitre) => maj({ sousTitre })} />
         </div>
       </Carte>
-      <Carte titre="Dans le comparatif des parcours" sous="Quatre lignes pour aider les familles à choisir. Âges, jours et prix s'ajoutent tout seuls.">
+      {!cours && <Carte titre="Dans le comparatif des parcours" sous="Quatre lignes pour aider les familles à choisir. Âges, jours et prix s'ajoutent tout seuls.">
         <div className="grid gap-4 md:grid-cols-2">
           {([["cree", "Ce que tu crées"], ["rythme", "Le rythme"], ["disciplines", "Les disciplines"], ["final", "En fin d'année"]] as const).map(([k, label]) => (
             <Zone key={k} label={label} value={page.comparatif[k]} max={200} onChange={(v) => maj({ comparatif: { ...page.comparatif, [k]: v } })} />
           ))}
         </div>
-      </Carte>
+      </Carte>}
     </>
   );
 }

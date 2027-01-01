@@ -1,22 +1,22 @@
 // app/plateforme/direction/parcours/page.tsx
-// Direction → Parcours & groupes (03/12/2026) : le catalogue de l'école.
+// Direction → Parcours, cours et ateliers (03/12/2026) : le catalogue de l'école.
 // Une fiche par parcours (prix, inscription, dossier, site) et ses groupes.
 
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 import { chargerCriteres, chargerGroupes, chargerParcours } from "@/lib/catalogue-serveur";
 import { STATUTS_GROUPES } from "@/lib/groupes";
-import { lireParametre } from "@/lib/parametres";
+import { lireParametres } from "@/lib/parametres";
 import ParcoursClient from "./ParcoursClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function ParcoursPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const sp = await searchParams;
-  const [parcours, groupes, criteres, capaciteDefaut, { data: cands }] = await Promise.all([
+  const [parcours, groupes, criteres, reglages, { data: cands }] = await Promise.all([
     chargerParcours(true),
     chargerGroupes(true),
     chargerCriteres(),
-    lireParametre("places_par_groupe"),
+    lireParametres(),
     supabaseAdmin.from("candidatures")
       .select("id, parcours, statut, groupe_id")
       .not("statut", "in", "(refusee,annulee)"),
@@ -36,7 +36,8 @@ export default async function ParcoursPage({ searchParams }: { searchParams: Pro
       parcours={parcours}
       groupes={groupes}
       criteres={criteres}
-      capaciteDefaut={capaciteDefaut}
+      capaciteDefaut={reglages.places_par_groupe}
+      reductionUnique={reglages.reduction_paiement_unique}
       elevesParParcours={elevesParParcours}
       elevesParGroupe={elevesParGroupe}
       selectionInitiale={sp.p ?? null}

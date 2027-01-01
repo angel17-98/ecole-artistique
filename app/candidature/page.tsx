@@ -28,7 +28,7 @@ const STATUTS_TERMINES = ["refusee", "sans_reponse", "expiree", "annulee"];
 async function parcoursDuFormulaire(): Promise<ParcoursFormulaire[]> {
   const [parcours, groupes] = await Promise.all([chargerParcours(), chargerGroupes()]);
   return parcours
-    .filter((p) => p.visible_site && (p.type === "annuel_candidature" || p.type === "annuel_direct"))
+    .filter((p) => p.visible_site && p.type === "annuel_candidature")
     .map((p) => ({
       slug: p.slug, nom: p.nom, accroche: p.accroche, options: p.options,
       age_min: p.age_min, age_max: p.age_max, age_sur_niveau: p.age_sur_niveau,

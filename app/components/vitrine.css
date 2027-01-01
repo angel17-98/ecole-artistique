@@ -42,10 +42,9 @@ body:has(.pied-public) {
 }
 body:has(.pied-public) :is(h1, h2),
 .titre {
-  font-family: var(--font-syne), var(--font-geist-sans), Arial, sans-serif;
+  font-family: var(--font-titres), var(--font-geist-sans), Arial, sans-serif;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  font-variant-numeric: lining-nums; /* sinon les chiffres de Syne dansent sur la ligne */
+  letter-spacing: -0.03em;
 }
 
 /* Les sections du site public se recouvrent en défilant (composant Panneau) */

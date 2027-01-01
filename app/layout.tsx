@@ -6,7 +6,7 @@
 // dynamiques, comme avant ; sans lui, Next.js pré-génère certaines pages au
 // build (ex. /plateforme/register) et le build échoue sur useSearchParams.
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Syne } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./components/vitrine.css";
 import Header from "./components/Header";
@@ -25,8 +25,8 @@ const geistMono = Geist_Mono({
 });
 
 // Titres du site public (voir « VITRINE » dans components/vitrine.css)
-const syne = Syne({
-  variable: "--font-syne",
+const titres = Bricolage_Grotesque({
+  variable: "--font-titres",
   subsets: ["latin"],
 });
 
@@ -46,7 +46,7 @@ export default async function RootLayout({
   return (
     <html lang="fr">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${syne.variable} bg-background text-foreground antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${titres.variable} bg-background text-foreground antialiased`}
       >
         <div className="min-h-screen flex flex-col">
           <Header />

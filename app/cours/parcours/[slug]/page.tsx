@@ -11,12 +11,12 @@ import { notFound } from "next/navigation";
 import Panneau, { ambiance, type Ton } from "@/app/components/Panneau";
 import PrevenezMoi from "@/app/components/PrevenezMoi";
 import Reveal from "@/app/components/Reveal";
-import { agesTexte, euros, horaireGroupe, JOURS } from "@/lib/catalogue";
+import { agesTexte, datesTexte, estCours, estPonctuel, euros, horaireGroupe, JOURS } from "@/lib/catalogue";
 import { estDirection } from "@/lib/direction";
 import { anneeEcrite, lecteurVideo, STATUTS_EXPERIENCE, versionPublique, type StatutExperience, type TypeBloc } from "@/lib/page-parcours";
 import { lireParametres } from "@/lib/parametres";
 import { brouillonParcours, parcoursPublics } from "@/lib/parcours-public";
-import { lienBourse, questionsCommunes, type QuestionParcours } from "@/lib/questions-parcours";
+import { lienBourse, questionsCommunes, questionsCours, type QuestionParcours } from "@/lib/questions-parcours";
 import ProgrammeAnnees from "./ProgrammeAnnees";
 
 export const dynamic = "force-dynamic";
@@ -59,11 +59,17 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
   const jours = [...new Set(p.groupes.map((g) => g.jour))].sort();
   const lecteur = lecteurVideo(c.video);
 
-  const libelleBouton = p.etat === "ouvert" ? "Déposer ma candidature"
+  // Cours et ateliers (01/01/2027) : pas de dossier, et un stage a des dates précises
+  const cours = estCours(p.type);
+  const dates = estPonctuel(p.type);
+  const annuel = p.type === "annuel_direct";
+  const avecMinimum = p.groupes.some((g) => g.minimum && g.decision_le);
+
+  const libelleBouton = p.etat === "ouvert" ? (cours ? "S'inscrire" : "Déposer ma candidature")
     : p.ouvertureLe ? `Inscriptions le ${dateFr(p.ouvertureLe)}`
     : p.etat === "bientot" ? "Inscriptions bientôt" : "Inscriptions fermées";
   const prixVisible = c.blocs.some((b) => b.type === "prix" && b.visible);
-  const lienBouton = p.etat === "ouvert" ? `/candidature?parcours=${p.slug}` : prixVisible ? "#inscription" : null;
+  const lienBouton = p.etat === "ouvert" && !cours ? `/candidature?parcours=${p.slug}` : prixVisible ? "#inscription" : null;
   const bouton = (className = "") => lienBouton && (
     <Link href={lienBouton} className={`inline-flex items-center justify-center rounded-full bg-[rgb(185,151,83)] px-8 py-4 text-base font-semibold text-black transition hover:brightness-110 ${className}`}>{libelleBouton}</Link>
   );
@@ -170,20 +176,24 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
     horaires: () => (
       <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
         <Reveal effet="gauche">
-          <h2 className={TITRE}>{jours.length ? `Le ${jours.map((j) => JOURS[j - 1].toLowerCase()).join(" ou le ")}` : "Les horaires arrivent"}</h2>
+          <h2 className={TITRE}>{!jours.length ? (dates ? "Les dates arrivent" : "Les horaires arrivent") : dates ? (p.groupes.length > 1 ? "Choisis tes dates" : datesTexte(p.groupes[0].date_debut!, p.groupes[0].date_fin)) : `Le ${jours.map((j) => JOURS[j - 1].toLowerCase()).join(" ou le ")}`}</h2>
           <p className={`mt-6 max-w-md text-lg leading-8 ${DOUX}`}>
-            À l&apos;inscription, tu coches tous les groupes où tu peux venir. Les âges sont indicatifs : la direction confirme ton groupe selon ton niveau et les inscriptions.
+            {!cours ? "À l'inscription, tu coches tous les groupes où tu peux venir. Les âges sont indicatifs : la direction confirme ton groupe selon ton niveau et les inscriptions."
+              : avecMinimum ? "Le minimum d'inscrits et le jour de la décision sont indiqués. S'il n'est pas atteint, tu es remboursé·e en entier."
+              : dates ? "Ta place est réservée dès ton inscription." : "Tu choisis ton groupe à l'inscription, et ta place est réservée."}
           </p>
-          <Link href="/cours/calendrier" className={`mt-6 inline-block text-lg ${LIEN}`}>Voir le calendrier de l&apos;année</Link>
+          {(!cours || annuel) && <Link href="/cours/calendrier" className={`mt-6 inline-block text-lg ${LIEN}`}>Voir le calendrier de l&apos;année</Link>}
         </Reveal>
         {jours.length > 0 && (
           <Reveal effet="suite" className="grid content-start gap-4 sm:grid-cols-2">
             {p.groupes.map((g) => (
               <div key={g.id} className="billet">
-                <span className="flex items-center justify-center rounded-l-[1.1rem] px-2 py-7 text-base font-semibold" style={{ background: "rgb(22,92,71)", color: "white" }}>{JOURS[g.jour - 1]}</span>
+                <span className="flex items-center justify-center rounded-l-[1.1rem] px-2 py-7 text-base font-semibold" style={{ background: "rgb(22,92,71)", color: "white" }}><span className="text-center leading-6">{dates && g.date_debut ? datesTexte(g.date_debut, g.date_fin, true) : JOURS[g.jour - 1]}</span></span>
                 <span className="flex flex-col justify-center border-l-2 border-dashed border-black/20 py-5 pl-6 pr-4">
                   <span className="titre whitespace-nowrap text-xl leading-tight">{horaireGroupe(g)}</span>
-                  <span className="mt-1 text-base text-black/75">{g.nom?.trim() || agesTexte(g.age_min, g.age_max)}</span>
+                  <span className="mt-1 text-base text-black/75">{g.nom?.trim() || agesTexte(g.age_min ?? (cours ? p.age_min : null), g.age_max ?? (cours ? p.age_max : null))}</span>
+                  {!dates && g.date_debut && <span className="mt-1 text-base text-black/75">{datesTexte(g.date_debut, g.date_fin)}{g.seances ? `, ${g.seances} séances` : ""}</span>}
+                  {g.minimum && g.decision_le && <span className="mt-2 text-sm leading-5 text-black/70">Ouvre à partir de {g.minimum} inscrits, décision le {dateFr(g.decision_le)}</span>}
                 </span>
               </div>
             ))}
@@ -195,7 +205,7 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
     prix: () => (
       <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-20">
         <Reveal effet="gauche">
-          <h2 className={TITRE}>Une année en {p.nom}</h2>
+          <h2 className={TITRE}>{!cours ? `Une année en ${p.nom}` : annuel ? "Le prix de l'année" : p.type === "module" ? "Le prix du module" : p.type === "stage" ? "Le prix du stage" : "Le prix du workshop"}</h2>
           <p className="titre mt-8 text-6xl leading-none text-[var(--accent)] sm:text-8xl">{euros(p.prix)}</p>
           {c.prixNote.trim() && <p className="mt-4 text-lg">{c.prixNote}</p>}
           {p.options.map((o, i) => (
@@ -203,12 +213,17 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
               <strong className="block text-lg font-semibold text-[var(--texte)]">En option, {o.libelle} : +{euros(o.prix)}</strong> {i === 0 && c.optionTexte}
             </p>
           ))}
-          <p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
+          {annuel && (
+            <p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
+              En 4 fois sans supplément, soit 4 × {euros(Math.round(p.prix * 25) / 100)}, ou en une fois avec {reglages.enUneFois} % de réduction : {euros(Math.round(p.prix * (100 - reglages.enUneFois)) / 100)}.
+            </p>
+          )}
+          {!cours && <><p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
             Avec ton parcours, tu as aussi −30 % sur la location des salles et du studio, et −15 % sur les cours individuels. Les autres membres de ton ménage ont −{reglages.menage} % sur leur inscription.
           </p>
           <p className={`mt-6 max-w-lg text-lg leading-8 ${DOUX}`}>
             Le prix ne doit pas arrêter un talent. <Link href={bourse.href} className={LIEN}>{bourse.label}</Link>
-          </p>
+          </p></>}
         </Reveal>
         <Reveal effet="droite">
           <div className="rounded-[28px] bg-white p-7 text-black shadow-[0_40px_70px_-24px_rgba(0,0,0,0.6)] sm:p-10">
@@ -216,20 +231,25 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
               <>
                 <h3 className="titre text-3xl leading-tight">Comment s&apos;inscrire</h3>
                 <ol className="mt-8 space-y-6">
-                  {[
+                  {(cours ? [
+                    dates ? ["Choisis tes dates", "Celles qui te conviennent dans la liste."] : ["Choisis ton groupe", "Celui qui correspond à ton âge et à ton agenda."],
+                    ["Dis-nous qui vient", "Deux minutes, sans dossier à remplir."],
+                    ["Paie en ligne", annuel ? `Tout de suite avec ${reglages.enUneFois} % de réduction, ou le premier quart.` : "En une fois, et ta place est réservée."],
+                  ] : [
                     ["Envoie ta demande", "Deux minutes : qui tu es, et les groupes possibles."],
                     ["Complète ton dossier", "Il t'attend dans ton espace, tu le remplis à ton rythme."],
                     ["Reçois notre réponse", "Dans la semaine qui suit ton dossier complet."],
                     ["Réserve ta place", `Un acompte de ${reglages.acompte} %. Le reste se paie en 4 fois, ou en une fois avec ${reglages.enUneFois} % de réduction.`],
-                  ].map(([titre, texte], i) => (
+                  ]).map(([titre, texte], i) => (
                     <li key={titre} className="grid grid-cols-[2.5rem_1fr] text-base leading-7 text-black/75">
                       <span aria-hidden className="titre text-3xl leading-none" style={{ color: "rgb(22,92,71)" }}>{i + 1}</span>
                       <span><strong className="block text-lg font-semibold leading-6 text-black">{titre}</strong>{texte}</span>
                     </li>
                   ))}
                 </ol>
-                {bouton("mt-9 w-full")}
-                <p className="mt-3 text-center text-sm text-black/70">Rien à payer pour envoyer ta demande.</p>
+                {!cours && <>{bouton("mt-9 w-full")}
+                <p className="mt-3 text-center text-sm text-black/70">Rien à payer pour envoyer ta demande.</p></>}
+                {cours && direction && <p className="mt-8 rounded-[16px] px-5 py-4 text-base leading-7" style={{ background: "rgb(244,234,212)" }}>Le bouton d&apos;inscription et de paiement arrivera ici.</p>}
               </>
             ) : (
               <>
@@ -256,7 +276,7 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
             </p>
           </Reveal>
           <Reveal effet="suite" className="grid content-start gap-3">
-            {[...propres, ...questionsCommunes(reglages)].map((q, i) => (
+            {[...propres, ...(cours ? questionsCours(reglages, { annuel, minimum: avecMinimum }) : questionsCommunes(reglages))].map((q, i) => (
               <details key={i} className="carte group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-6 py-5 text-lg font-semibold leading-7 [&::-webkit-details-marker]:hidden">
                   {q.question.replace(/ ([?!:;»])/g, "\u00a0$1")}
@@ -289,7 +309,7 @@ export default async function PageParcoursPublic({ params, searchParams }: Props
         <Image src={c.photo} alt="" fill priority unoptimized className="zoom-lent object-cover" style={{ objectPosition: c.cadrage }} />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(8,16,13,0.45) 0%, rgba(8,16,13,0.08) 35%, var(--fond) 100%)" }} />
         <div className="relative site-shell-wide px-6 pb-24 text-white md:px-10 lg:px-14 lg:pb-28">
-          <Link href="/cours/parcours" className="text-base font-medium underline underline-offset-4">Tous les parcours</Link>
+          {!cours && <Link href="/cours/parcours" className="text-base font-medium underline underline-offset-4">Tous les parcours</Link>}
           <h1 className="mt-5 max-w-6xl leading-[0.95] text-balance" style={{ fontSize: "clamp(2.7rem, 8.4vw, 7.5rem)" }}>{p.nom}</h1>
           {c.sousTitre.trim() && <p className="titre mt-3 text-2xl text-[var(--accent)] sm:text-4xl">{c.sousTitre.trim()}</p>}
           <div className="mt-6 flex flex-col items-start gap-7 lg:flex-row lg:items-end lg:justify-between">
