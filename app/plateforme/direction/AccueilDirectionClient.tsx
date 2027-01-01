@@ -35,10 +35,10 @@ const ESPACES: { titre: string; sous: string; couleur: string; fond: string; lie
   {
     titre: "Inscriptions", sous: "De la demande à l'élève inscrit·e", couleur: "rgb(22,92,71)", fond: "rgb(239,244,239)",
     liens: [
-      { href: "/plateforme/direction/parcours", icon: BookOpen, label: "Parcours, cours et ateliers", sub: "Prix, ouverture, groupes, pages du site" },
       { href: "/plateforme/direction/candidatures", icon: FileText, label: "Candidatures", sub: "Dossiers, acceptation, remises", badge: (c) => c.aExaminer },
       { href: "/plateforme/direction/groupes", icon: Layers, label: "Groupes", sub: "Placer et confirmer les élèves", badge: (c) => c.jourAChoisir + c.groupesAConfirmer },
       { href: "/plateforme/direction/paiements", icon: Wallet, label: "Paiements", sub: "Acomptes, soldes, retards", badge: (c) => c.paiementsEnRetard, urgent: true },
+      { href: "/plateforme/direction/offres", icon: Sparkles, label: "Demandes d'inscriptions", sub: "À prévenir, demandes de place" },
     ],
   },
   {
@@ -57,10 +57,10 @@ const ESPACES: { titre: string; sous: string; couleur: string; fond: string; lie
     ],
   },
   {
-    titre: "Communication", sous: "Annonces et demandes du site", couleur: "rgb(170,85,60)", fond: "rgb(249,239,235)",
+    titre: "Offre Crea'Star & Communication", sous: "Offre générale et annonces du site", couleur: "rgb(170,85,60)", fond: "rgb(249,239,235)",
     liens: [
+      { href: "/plateforme/direction/parcours", icon: BookOpen, label: "Offre Crea'Star", sub: "Prix, ouverture, groupes, pages du site" },
       { href: "/plateforme/direction/communication", icon: Megaphone, label: "Envoyer un mail", sub: "Annonces et newsletters" },
-      { href: "/plateforme/direction/offres", icon: Sparkles, label: "Demandes reçues", sub: "À prévenir, demandes de place" },
     ],
   },
 ];

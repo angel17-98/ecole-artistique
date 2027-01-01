@@ -5,6 +5,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Reveal from "../../components/Reveal";
+import { RappelPremium } from "@/app/components/Premium";
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 
@@ -823,8 +824,6 @@ export default function CoursIndividuelsPage() {
                         Les cours individuels sont parfaits pour progresser sur un point précis.
                         Les parcours annuels sont faits pour vivre une expérience artistique
                         complète — jusqu'à la scène, en groupe, sur toute une année.
-                        Les élèves inscrits bénéficient aussi du statut Premium (−15% sur
-                        les cours individuels).
                       </p>
                       <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
                         <Link
@@ -843,6 +842,9 @@ export default function CoursIndividuelsPage() {
                     </div>
                   {/* </div> */}
                 </div>
+              </Reveal>
+              <Reveal className="mt-6">
+                <RappelPremium avantage="Tu as −15 % sur les cours individuels." />
               </Reveal>
             </div>
           </section>

@@ -3,10 +3,7 @@
 // comme le menu du haut : une page marquée `pret: false` n'apparaît nulle part.
 
 import Link from "next/link";
-import {
-  A_PROPOS, LIENS_DIRECTS, LIENS_LEGAUX, LIEN_INSCRIPTION,
-  groupesPrets, liensPrets, type LienNav,
-} from "@/lib/navigation";
+import { groupesPrets, liensPrets, LIEN_INSCRIPTION, LIENS_LEGAUX, PIED, type LienNav } from "@/lib/navigation";
 
 function Colonne({ titre, liens }: { titre: string; liens: LienNav[] }) {
   if (liens.length === 0) return null;
@@ -27,8 +24,7 @@ function Colonne({ titre, liens }: { titre: string; liens: LienNav[] }) {
 }
 
 export default function Footer() {
-  const aPropos = groupesPrets(A_PROPOS).flatMap((g) => g.liens);
-  const notreOffre = liensPrets(LIENS_DIRECTS);
+  const colonnes = groupesPrets(PIED);
   const legaux = liensPrets(LIENS_LEGAUX);
 
   return (
@@ -37,7 +33,7 @@ export default function Footer() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(185,151,83,0.08),transparent_24%),radial-gradient(circle_at_right_center,rgba(22,92,71,0.16),transparent_28%)]" />
 
       <div className="relative site-shell-wide px-6 py-16 md:px-10 lg:px-14 lg:py-20">
-        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.4fr_0.9fr] lg:items-start">
+        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_0.8fr] lg:items-start">
           <div>
             <img
               src="/Logo-footer.png"
@@ -60,9 +56,8 @@ export default function Footer() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-10">
-            <Colonne titre="L'école" liens={aPropos} />
-            <Colonne titre="Nos cours" liens={notreOffre} />
+          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:col-span-2 md:grid-cols-3 lg:col-span-1">
+            {colonnes.map((c) => <Colonne key={c.titre} titre={c.titre!} liens={c.liens} />)}
           </div>
 
           <div className="text-sm text-white/62 lg:text-right">

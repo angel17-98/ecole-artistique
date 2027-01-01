@@ -8,7 +8,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import AfficheParcours from "@/app/components/AfficheParcours";
 import Panneau, { ambiance } from "@/app/components/Panneau";
+import { Premium } from "@/app/components/Premium";
 import Reveal from "@/app/components/Reveal";
+import { lireParametres } from "@/lib/parametres";
 import { agesTexte, euros, JOURS } from "@/lib/catalogue";
 import { parcoursPublics, type ParcoursPublic } from "@/lib/parcours-public";
 
@@ -24,7 +26,7 @@ const EN_LETTRES = ["", "Un", "Deux", "Trois", "Quatre", "Cinq", "Six"];
 const joursDe = (p: ParcoursPublic) => [...new Set(p.groupes.map((g) => g.jour))].sort().map((j) => JOURS[j - 1]).join(" ou ").replace(/ ou (\w)/g, (m) => m.toLowerCase());
 
 export default async function ParcoursPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
-  const [{ p }, parcours] = await Promise.all([searchParams, parcoursPublics()]);
+  const [{ p }, parcours, r] = await Promise.all([searchParams, parcoursPublics(), lireParametres()]);
   // Anciens liens /cours/parcours?p=full-artist
   if (p && parcours.some((x) => x.slug === p)) redirect(`/cours/parcours/${p}`);
 
@@ -121,6 +123,10 @@ export default async function ParcoursPage({ searchParams }: { searchParams: Pro
           </Reveal>
         </div>
       </section>
+
+      <Panneau ton="or" id="premium">
+        <Premium taux={{ premium: r.reduction_premium_cours, menage: r.reduction_menage_pourcentage }} enUneFois={r.reduction_paiement_unique} />
+      </Panneau>
     </main>
   );
 }

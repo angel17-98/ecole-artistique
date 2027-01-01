@@ -13,6 +13,8 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import MasquerSurPlateforme from "./components/MasquerSurPlateforme";
 import { headers } from "next/headers";
+import type { ParcoursMenu } from "@/lib/navigation";
+import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,12 +38,21 @@ export const metadata: Metadata = {
     "Centre artistique musical dédié à la création, à l'expression et à l'artiste complet.",
 };
 
+/** Les parcours du menu : ceux qui sont « affichés sur le site » (01/01/2027) */
+async function parcoursDuMenu(): Promise<ParcoursMenu[]> {
+  const { data, error } = await supabaseAdmin.from("catalogue_parcours").select("slug, nom, accroche")
+    .eq("visible_site", true).eq("archive", false).eq("type", "annuel_candidature").order("ordre").order("nom");
+  if (error) console.error("Parcours du menu error:", error);
+  return (data ?? []) as ParcoursMenu[];
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   await headers(); // garde toutes les pages dynamiques (voir plus haut)
+  const parcours = await parcoursDuMenu();
 
   return (
     <html lang="fr">
@@ -49,7 +60,7 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${titres.variable} bg-background text-foreground antialiased`}
       >
         <div className="min-h-screen flex flex-col">
-          <Header />
+          <Header parcours={parcours} />
           {/*
             pt-24 toujours présent pour les pages publiques.
             Les pages /plateforme/* utilisent -mt-24 dans leur propre

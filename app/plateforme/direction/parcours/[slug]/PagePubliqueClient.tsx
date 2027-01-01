@@ -250,6 +250,14 @@ export default function PagePubliqueClient({ id, slug, nom, type, couleur, optio
               </div>
             </Carte>
           )}
+          {choix === "premium" && (
+            <Carte titre={BLOCS.premium.label} sous={BLOCS.premium.aide}>
+              <p className="text-sm leading-6 text-black/70">
+                Ce bloc explique qu&apos;un élève inscrit dans un parcours rend tout son foyer Premium. Il est le même sur toutes les pages de parcours : rien à écrire ici.{" "}
+                <Link href="/plateforme/direction/reglages" className="font-semibold underline underline-offset-4" style={{ color: VERT }}>Modifier les taux</Link>
+              </p>
+            </Carte>
+          )}
           {choix === "questions" && (
             <Carte titre={BLOCS.questions.label} sous={cours ? "Tes questions s'affichent avant les questions communes (inscription, paiement, minimum d'inscrits)." : BLOCS.questions.aide}>
               <Liste nom="question" liste={page.questions} max={20} vide={{ question: "", reponse: "" }} onChange={(questions) => maj({ questions })}

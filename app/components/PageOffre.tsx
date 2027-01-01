@@ -8,6 +8,7 @@ import Link from "next/link";
 import ProgrammeAnnees from "@/app/cours/parcours/[slug]/ProgrammeAnnees";
 import Panneau, { ambiance, type Ton } from "@/app/components/Panneau";
 import PrevenezMoi from "@/app/components/PrevenezMoi";
+import { Premium } from "@/app/components/Premium";
 import Reveal from "@/app/components/Reveal";
 import { agesTexte, datesTexte, estCours, estPonctuel, euros, horaireGroupe, JOURS } from "@/lib/catalogue";
 import { anneeEcrite, lecteurVideo, STATUTS_EXPERIENCE, versionPublique, type StatutExperience, type TypeBloc } from "@/lib/page-parcours";
@@ -21,11 +22,14 @@ const LIEN = "font-semibold text-[var(--accent)] underline underline-offset-4";
 /** L'éclairage de chaque bloc. Deux blocs voisins n'ont jamais le même (voir plus bas). */
 const TONS: Record<TypeBloc, Ton> = {
   presentation: "clair", programme: "nuit", etapes: "nuit", experiences: "or",
-  video: "nuit", horaires: "clair", prix: "vert", questions: "sauge",
+  video: "nuit", horaires: "clair", prix: "vert", premium: "or", questions: "sauge",
 };
 
 const dateFr = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" }).replace(/^1 /, "1er ");
+
+/** Garde « 382,50 € » sur une seule ligne */
+const insecable = (t: string) => t.replace(/ /g, "\u00a0");
 
 /** direction : vrai dans l'aperçu du brouillon */
 export default function PageOffre({ p, reglages, direction }: { p: ParcoursPublic; reglages: ReglagesPrix; direction: boolean }) {
@@ -38,6 +42,7 @@ export default function PageOffre({ p, reglages, direction }: { p: ParcoursPubli
   const cours = estCours(p.type);
   const dates = estPonctuel(p.type);
   const annuel = p.type === "annuel_direct";
+  const prixPremium = Math.round(p.prix * (100 - reglages.premium)) / 100;
   const avecMinimum = p.groupes.some((g) => g.minimum && g.decision_le);
 
   const libelleBouton = p.etat === "ouvert" ? (cours ? "Demander une place" : "Déposer ma candidature")
@@ -195,11 +200,12 @@ export default function PageOffre({ p, reglages, direction }: { p: ParcoursPubli
           )}
           {cours && reglages.premium > 0 && (
             <p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
-              <strong className="font-semibold text-[var(--texte)]">Tu suis déjà un parcours ?</strong> Tu as −{reglages.premium} % sur ce prix.
+              <strong className="block font-semibold text-[var(--texte)]">Quelqu&apos;un de ton foyer suit un parcours ?</strong>
+              Alors tout le foyer est Premium, et tu paies {insecable(euros(prixPremium))}{annuel ? `, ou ${insecable(euros(Math.round(prixPremium * (100 - reglages.enUneFois)) / 100))} en une fois` : ""}. <Link href="/cours/parcours#premium" className={LIEN}>Voir les avantages</Link>
             </p>
           )}
           {!cours && <><p className={`mt-8 max-w-lg text-lg leading-8 ${DOUX}`}>
-            Avec ton parcours, tu as aussi −30 % sur la location des salles et du studio, −15 % sur les cours individuels et −{reglages.premium} % sur les cours et ateliers. Les autres membres de ton ménage ont −{reglages.menage} % sur leur inscription.
+            Avec ton parcours, tout ton foyer devient Premium : des réductions sur la location, les cours individuels, les ateliers et les stages.
           </p>
           <p className={`mt-6 max-w-lg text-lg leading-8 ${DOUX}`}>
             Le prix ne doit pas arrêter un talent. <Link href={bourse.href} className={LIEN}>{bourse.label}</Link>
@@ -247,6 +253,8 @@ export default function PageOffre({ p, reglages, direction }: { p: ParcoursPubli
       </div>
     ),
 
+    premium: () => (cours ? null : <Premium taux={reglages} enUneFois={reglages.enUneFois} />),
+
     questions: () => {
       const propres: QuestionParcours[] = c.questions.filter((q) => q.question.trim() && q.reponse.trim());
       return (
@@ -291,7 +299,7 @@ export default function PageOffre({ p, reglages, direction }: { p: ParcoursPubli
         <Image src={c.photo} alt="" fill priority unoptimized className="zoom-lent object-cover" style={{ objectPosition: c.cadrage }} />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(8,16,13,0.45) 0%, rgba(8,16,13,0.08) 35%, var(--fond) 100%)" }} />
         <div className="relative site-shell-wide px-6 pb-24 text-white md:px-10 lg:px-14 lg:pb-28">
-          <Link href={cours ? "/cours/ateliers" : "/cours/parcours"} className="text-base font-medium underline underline-offset-4">{cours ? "Tous les cours et ateliers" : "Tous les parcours"}</Link>
+          <Link href={cours ? "/cours/ateliers" : "/cours/parcours"} className="text-base font-medium underline underline-offset-4">{cours ? "Tous les ateliers et stages" : "Tous les parcours"}</Link>
           <h1 className="mt-5 max-w-6xl leading-[0.95] text-balance" style={{ fontSize: "clamp(2.7rem, 8.4vw, 7.5rem)" }}>{p.nom}</h1>
           {c.sousTitre.trim() && <p className="titre mt-3 text-2xl text-[var(--accent)] sm:text-4xl">{c.sousTitre.trim()}</p>}
           <div className="mt-6 flex flex-col items-start gap-7 lg:flex-row lg:items-end lg:justify-between">
@@ -302,7 +310,7 @@ export default function PageOffre({ p, reglages, direction }: { p: ParcoursPubli
       </section>
 
       {sections.map((s) => (
-        <Panneau key={s.type} ton={s.ton} id={s.type === "prix" ? "inscription" : undefined}>{s.contenu}</Panneau>
+        <Panneau key={s.type} ton={s.ton} id={s.type === "prix" ? "inscription" : s.type === "premium" ? "premium" : undefined}>{s.contenu}</Panneau>
       ))}
 
       {direction && (

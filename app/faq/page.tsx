@@ -120,7 +120,7 @@ const categories = [
       },
       {
         q: "Qu'est-ce que le statut Premium ?",
-        a: "Il est compris avec chaque parcours annuel : 30 % de réduction sur la location des salles et du studio, et 15 % sur les cours individuels.",
+        a: "Dès qu'une personne de ton foyer est inscrite dans un parcours, tout le foyer a des réductions : 30 % sur la location des salles et du studio, 15 % sur les cours individuels, et aussi sur les cours, ateliers et stages.",
       },
     ],
   },

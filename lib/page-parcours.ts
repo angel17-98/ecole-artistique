@@ -3,7 +3,7 @@
 // communs au navigateur et au serveur. Le contenu s'écrit dans Direction →
 // Parcours & groupes → Page publique et vit dans la table catalogue_pages.
 
-export type TypeBloc = "presentation" | "programme" | "etapes" | "experiences" | "video" | "horaires" | "prix" | "questions";
+export type TypeBloc = "presentation" | "programme" | "etapes" | "experiences" | "video" | "horaires" | "prix" | "premium" | "questions";
 export type StatutExperience = "compris" | "preparation" | "opportunites";
 
 export interface Matiere { nom: string; quand: string; objectif: string }
@@ -45,6 +45,7 @@ export const BLOCS: Record<TypeBloc, { label: string; aide: string }> = {
   video:        { label: "Vidéo", aide: "Colle le lien d'une vidéo YouTube ou Vimeo." },
   horaires:     { label: "Horaires et groupes", aide: "Rempli tout seul avec les groupes ouverts du parcours." },
   prix:         { label: "Prix et inscription", aide: "Le prix, les options et l'état des inscriptions viennent des infos pratiques." },
+  premium:      { label: "Statut Premium", aide: "Les avantages du foyer, remplis tout seuls. Les taux des cours et ateliers se changent dans Réglages." },
   questions:    { label: "Questions fréquentes", aide: "Tes questions s'affichent avant les questions communes à tous les parcours (âge, paiement, Bourse…)." },
 };
 export const TYPES_BLOC = Object.keys(BLOCS) as TypeBloc[];
@@ -99,6 +100,11 @@ export function normaliserPage(brut: unknown): PageParcours {
   const blocs: PageParcours["blocs"] = [];
   for (const b of l(o.blocs, 30)) {
     if (TYPES_BLOC.includes(b.type) && !blocs.some((x) => x.type === b.type)) blocs.push({ type: b.type, visible: b.visible !== false });
+  }
+  // « Statut Premium » (01/01/2027) s'ajoute visible, juste après le prix, même sur une page déjà publiée
+  if (!neuf && !blocs.some((x) => x.type === "premium")) {
+    const i = blocs.findIndex((x) => x.type === "prix");
+    blocs.splice(i < 0 ? blocs.length : i + 1, 0, { type: "premium", visible: true });
   }
   for (const type of TYPES_BLOC) if (!blocs.some((x) => x.type === type)) blocs.push({ type, visible: neuf });
 

@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       offreId = offre.id;
       offreTitre = offre.titre;
     } else {
-      offreTitre = texte(body.sujet, 160) || "Cours et ateliers (intérêt général)";
+      offreTitre = texte(body.sujet, 160) || "Ateliers et stages (intérêt général)";
     }
 
     const { error } = await supabaseAdmin.from("interets").insert({
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
           typeDemande === "interet" ? "Tu seras parmi les premiers prévenus à l'ouverture des inscriptions."
           : typeDemande === "attente" ? "Tu es sur la liste d'attente : on te contacte dès qu'une place se libère."
           : "On revient vers toi très vite pour finaliser ton inscription."}`),
-        bouton: { label: "Voir les cours et ateliers", href: `${siteUrl()}/cours/ateliers` },
+        bouton: { label: "Voir les ateliers et stages", href: `${siteUrl()}/cours/ateliers` },
       }),
     ];
     (await Promise.allSettled(mails)).forEach((r, i) => {

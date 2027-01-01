@@ -1,156 +1,97 @@
 "use client";
 // app/components/Header.tsx
-// Menu du site public — refonte du 18/11/2026.
-//   Les parcours · Cours et ateliers · Cours individuels · Location · L'école ▾
-//   + bouton « S'inscrire » toujours visible.
-// Les liens viennent de lib/navigation.ts (les pages pas encore créées y sont cachées).
+// Menu du site public : L'école ▾ · Parcours Crea'Star ▾ · Ateliers et stages ▾ ·
+// Cours individuels · Location, puis « S'inscrire ». Les liens viennent de
+// lib/navigation.ts, et les parcours de l'espace direction (voir app/layout.tsx).
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/plateforme/supabase/client";
-import {
-  A_PROPOS, LIENS_DIRECTS, LIEN_INSCRIPTION,
-  groupesPrets, liensPrets, estActif,
-  type GroupeNav,
-} from "@/lib/navigation";
+import { estActif, LIEN_INSCRIPTION, menuDuSite, rubriqueActive, type ParcoursMenu, type RubriqueNav } from "@/lib/navigation";
 
 const OR = "rgb(185,151,83)";
 
-// ─── DESKTOP ─────────────────────────────────────────────────────────────────
+// ─── ORDINATEUR ──────────────────────────────────────────────────────────────
 
-function NavLink({ href, label, actif }: { href: string; label: string; actif: boolean }) {
-  return (
-    <Link
-      href={href}
-      aria-current={actif ? "page" : undefined}
-      className={`group relative whitespace-nowrap text-[13px] font-medium transition duration-200 hover:text-white ${actif ? "!text-white" : "!text-white/84"}`}
-    >
-      <span className="relative inline-block">
-        {label}
-        <span className={`absolute -bottom-1 left-0 h-px bg-white/70 transition-all duration-300 group-hover:w-full ${actif ? "w-full" : "w-0"}`} />
-      </span>
-    </Link>
-  );
-}
+const styleRubrique = "whitespace-nowrap rounded-full px-3 py-2.5 text-[15px] font-medium transition duration-200 2xl:px-4";
 
-function DesktopDropdown({
-  label,
-  groupes,
-  pathname,
-}: {
-  label: string;
-  groupes: GroupeNav[];
-  pathname: string;
-}) {
-  const actif = groupes.some((g) => g.liens.some((l) => estActif(pathname, l.href)));
+function Rubrique({ r, pathname }: { r: RubriqueNav; pathname: string }) {
+  const active = rubriqueActive(pathname, r);
+  const soulignement = <span aria-hidden className={`mt-0.5 block h-0.5 rounded-full transition ${active ? "bg-[rgb(227,201,143)]" : "bg-transparent"}`} />;
 
+  if (!r.groupes.length) {
+    return <Link href={r.href} aria-current={active ? "page" : undefined} className={`${styleRubrique} text-white hover:bg-white/15`}>{r.label}{soulignement}</Link>;
+  }
+  const deux = r.groupes.length > 1;
   return (
     // focus-within : le menu s'ouvre aussi au clavier (Tab), pas seulement au survol
     <div className="group relative">
-      <button
-        type="button"
-        aria-haspopup="true"
-        className={`group inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-medium transition duration-200 hover:text-white ${actif ? "text-white" : "text-white/84"}`}
-      >
-        <span className="relative inline-block">
-          {label}
-          <span className={`absolute -bottom-1 left-0 h-px bg-white/70 transition-all duration-300 group-hover:w-full ${actif ? "w-full" : "w-0"}`} />
-        </span>
-        <span className="text-white/46 transition duration-200 group-hover:rotate-180 group-hover:text-white/74">
-          ▾
-        </span>
+      <button type="button" aria-haspopup="true" className={`${styleRubrique} text-white group-focus-within:bg-white group-focus-within:text-black group-hover:bg-white group-hover:text-black`}>
+        {r.label} <span aria-hidden className="text-xs">▾</span>{soulignement}
       </button>
-
-      <div className="invisible absolute left-0 top-full z-50 pt-4 opacity-0 transition-all duration-300 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-        <div className="w-80 overflow-hidden rounded-[24px] border border-black/8 bg-white shadow-[0_24px_70px_rgba(0,0,0,0.18)]">
-          <div className="h-px w-full bg-[linear-gradient(90deg,transparent,rgba(185,151,83,0.45),transparent)]" />
-          <div className="p-2">
-            {groupes.map((g, i) => (
-              <div key={g.titre ?? i} className={i > 0 ? "mt-1 border-t border-black/6 pt-1" : ""}>
-                {g.titre && (
-                  <p className="px-4 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-black/38">
-                    {g.titre}
-                  </p>
-                )}
-                {g.liens.map((item) => {
-                  const itemActif = estActif(pathname, item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={itemActif ? "page" : undefined}
-                      className={`block rounded-[18px] px-4 py-2.5 transition duration-200 hover:bg-[rgb(var(--background-soft))] ${itemActif ? "bg-[rgb(var(--background-soft))]" : ""}`}
-                    >
-                      <span className="block text-sm font-medium text-black/80">{item.label}</span>
-                      {item.description && (
-                        <span className="mt-0.5 block text-xs text-black/45">{item.description}</span>
-                      )}
+      <div className="invisible absolute left-0 top-full z-50 pt-4 opacity-0 transition-opacity duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+        <div className={`grid gap-8 rounded-[24px] bg-white p-7 text-black shadow-[0_24px_70px_rgba(0,0,0,0.28)] ${deux ? "w-[600px] grid-cols-[1.2fr_1fr]" : "w-[290px]"}`}>
+          {r.groupes.map((g) => (
+            <div key={g.titre}>
+              <p className="px-3 text-sm font-semibold text-primary">{g.titre}</p>
+              <ul className="mt-2">
+                {g.liens.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} aria-current={estActif(pathname, l.href) ? "page" : undefined}
+                      onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
+                      className={`block rounded-[14px] px-3 py-2 transition hover:bg-[rgb(239,244,239)] ${estActif(pathname, l.href) ? "bg-[rgb(239,244,239)]" : ""}`}>
+                      <span className={`block leading-6 ${l.description ? "text-[17px] font-semibold" : "text-base"}`}>{l.label}</span>
+                      {l.description && <span className="line-clamp-2 text-sm leading-5 text-black/65">{l.description}</span>}
                     </Link>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-// ─── MOBILE ──────────────────────────────────────────────────────────────────
+// ─── TÉLÉPHONE ───────────────────────────────────────────────────────────────
 
-function MobileGroup({
-  titre,
-  groupes,
-  pathname,
-  onNavigate,
-}: {
-  titre: string;
-  groupes: GroupeNav[];
-  pathname: string;
-  onNavigate: () => void;
-}) {
+function RubriqueMobile({ r, pathname, onNavigate }: { r: RubriqueNav; pathname: string; onNavigate: () => void }) {
+  const liens = r.groupes.flatMap((g) => g.liens);
   return (
-    <div className="rounded-[24px] border border-white/10 bg-white/[0.06] p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/72">{titre}</p>
-      <div className="mt-3 space-y-3">
-        {groupes.map((g, i) => (
-          <div key={g.titre ?? i}>
-            {g.titre && (
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">{g.titre}</p>
-            )}
-            <div className="space-y-1">
-              {g.liens.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={estActif(pathname, item.href) ? "page" : undefined}
-                  className={`block rounded-[18px] px-3 py-3 text-sm font-medium transition duration-200 hover:bg-white/8 hover:text-white ${estActif(pathname, item.href) ? "bg-white/8 text-white" : "text-white/82"}`}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="border-b border-white/20 py-4 last:border-0">
+      {liens.length === 0 ? (
+        <Link href={r.href} onClick={onNavigate} aria-current={estActif(pathname, r.href) ? "page" : undefined} className="block py-1 text-xl font-semibold text-white">{r.label}</Link>
+      ) : (
+        <details className="group/r" open={rubriqueActive(pathname, r)}>
+          <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-xl font-semibold text-white [&::-webkit-details-marker]:hidden">
+            {r.label}<span aria-hidden className="text-2xl font-normal leading-none transition-transform group-open/r:rotate-45">+</span>
+          </summary>
+          <ul className="mt-2">
+            {liens.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} onClick={onNavigate} aria-current={estActif(pathname, l.href) ? "page" : undefined}
+                  className={`block rounded-[14px] py-2.5 text-[17px] ${estActif(pathname, l.href) ? "font-semibold text-[rgb(227,201,143)]" : "text-white/85"}`}>{l.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
 
 // ─── HEADER ──────────────────────────────────────────────────────────────────
 
-export default function Header() {
+export default function Header({ parcours }: { parcours: ParcoursMenu[] }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname() ?? "";
 
-  const aPropos = groupesPrets(A_PROPOS);
-  const liensDirects = liensPrets(LIENS_DIRECTS);
+  const menu = menuDuSite(parcours);
 
   // ── Auth state + récupération du rôle ──────────────────
   useEffect(() => {
@@ -240,11 +181,8 @@ export default function Header() {
             </Link>
 
             {/* Nav desktop */}
-            <nav aria-label="Menu principal" className="hidden items-center gap-5 lg:flex xl:gap-7">
-              {liensDirects.map((l) => (
-                <NavLink key={l.href} href={l.href} label={l.label} actif={estActif(pathname, l.href)} />
-              ))}
-              <DesktopDropdown label="L'école" groupes={aPropos} pathname={pathname} />
+            <nav aria-label="Menu principal" className="hidden items-center xl:flex 2xl:gap-1">
+              {menu.map((m) => <Rubrique key={m.label} r={m} pathname={pathname} />)}
             </nav>
 
             {/* Actions */}
@@ -266,7 +204,7 @@ export default function Header() {
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="hidden xl:inline-flex items-center justify-center rounded-full border border-white/30 px-4 py-2.5 text-sm font-medium text-white/85 transition duration-200 hover:bg-white/10 hover:text-white"
+                    className="hidden 2xl:inline-flex items-center justify-center rounded-full border border-white/30 px-4 py-2.5 text-sm font-medium text-white/85 transition duration-200 hover:bg-white/10 hover:text-white"
                   >
                     Déconnexion
                   </button>
@@ -283,7 +221,7 @@ export default function Header() {
               {/* Burger mobile */}
               <button
                 type="button"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/14 bg-white/12 text-lg text-white transition duration-200 hover:bg-white/18 lg:hidden"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/14 bg-white/12 text-lg text-white transition duration-200 hover:bg-white/18 xl:hidden"
                 aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen((v) => !v)}
@@ -316,8 +254,9 @@ export default function Header() {
                 {LIEN_INSCRIPTION.label}
               </Link>
 
-              <MobileGroup titre="Nos cours" groupes={[{ liens: liensDirects }]} pathname={pathname} onNavigate={fermer} />
-              <MobileGroup titre="L'école" groupes={aPropos} pathname={pathname} onNavigate={fermer} />
+              <nav aria-label="Menu principal">
+                {menu.map((m) => <RubriqueMobile key={m.label} r={m} pathname={pathname} onNavigate={fermer} />)}
+              </nav>
 
               <div className="pt-2">
                 {user ? (

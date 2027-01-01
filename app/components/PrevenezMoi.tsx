@@ -41,7 +41,7 @@ export default function PrevenezMoi({ sujet, demande = "interet", message }: {
   if (etat === "ok") {
     return (
       <p role="status" className="rounded-[16px] bg-primary/8 px-5 py-4 text-sm leading-6 text-primary">
-        C&apos;est noté, {f.prenom}. {demande === "inscription" ? "On revient vers toi pour finaliser ton inscription." : message ? "Merci pour ton idée, on te prévient si elle devient un cours." : "Tu reçois un mail dès que les inscriptions ouvrent."}
+        C&apos;est noté, {f.prenom}. {demande === "inscription" ? "On revient vers toi pour finaliser ton inscription." : message ? "Merci pour ton idée, on te prévient si elle devient un atelier." : "Tu reçois un mail dès que les inscriptions ouvrent."}
       </p>
     );
   }

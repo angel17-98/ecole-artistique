@@ -7,6 +7,7 @@
 import Image from "next/image";
 import AfficheParcours from "@/app/components/AfficheParcours";
 import Panneau from "@/app/components/Panneau";
+import { RappelPremium } from "@/app/components/Premium";
 import Reveal from "@/app/components/Reveal";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/plateforme/supabase/admin";
@@ -92,7 +93,7 @@ export default async function HomePage() {
               {rentree && ` Premiers cours le ${`${jourMois(rentree)} ${annee(rentree)}`.replace(/ /g, "\u00a0")}.`}
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href={ouvert ? "/candidature" : "/cours/parcours"} className="inline-flex items-center justify-center rounded-full px-8 py-4 text-base font-semibold text-white transition hover:brightness-110" style={{ background: "rgb(185,151,83)" }}>
+              <Link href={ouvert ? "/inscriptions" : "/cours/parcours"} className="inline-flex items-center justify-center rounded-full px-8 py-4 text-base font-semibold text-white transition hover:brightness-110" style={{ background: "rgb(185,151,83)" }}>
                 {ouvert ? "S'inscrire" : "Découvrir les parcours"}
               </Link>
               <Link href={ouvert ? "/cours/parcours" : "/a-propos/notre-ecole"} className="inline-flex items-center justify-center rounded-full border border-white/50 px-8 py-4 text-base font-semibold text-white transition hover:bg-white/10">
@@ -163,7 +164,7 @@ export default async function HomePage() {
       <Panneau ton="clair">
         <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="max-w-4xl text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">{cours.length ? "En ce moment à Crea'Star" : "Et aussi à Crea'Star"}</h2>
-          <Link href="/cours/ateliers" className="shrink-0 text-lg font-semibold text-[var(--accent)] underline underline-offset-4">Tous les cours et ateliers</Link>
+          <Link href="/cours/ateliers" className="shrink-0 text-lg font-semibold text-[var(--accent)] underline underline-offset-4">Tous les ateliers et stages</Link>
         </Reveal>
         <ul className="mt-12 space-y-8 lg:space-y-10">
           {enCeMoment.map((o, i) => {
@@ -187,6 +188,7 @@ export default async function HomePage() {
             );
           })}
         </ul>
+        <Reveal className="mt-10"><RappelPremium /></Reveal>
       </Panneau>
 
       {/* ══ POUR FINIR ════════════════════════════════════════════════════════ */}
